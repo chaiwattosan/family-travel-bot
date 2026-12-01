@@ -55,7 +55,7 @@ _fake_events = [
     _ev('วันพระ', '', 20),
 ]
 _orig_fetch = main.fetch_upcoming_events
-main.fetch_upcoming_events = lambda days=180, max_results=250: list(_fake_events)
+main.fetch_upcoming_events = lambda days=180, max_results=250, **kw: list(_fake_events)
 try:
     _a = main.answer_person_summary('อานุก')
     check('1.12 สรุปอานุก: เห็นนัดชื่อ "ธงไท" และไม่ปนนัดอากง/วันพระ',

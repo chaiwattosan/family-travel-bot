@@ -1,5 +1,6 @@
 import os
-# BOT VERSION: 2026-12-01-r30 — รอบ 30 (3 เรื่องจากเคสจริงเช้า 1 ธ.ค. 2569 วันที่นายพาอากงไปทำ Bone Scan ที่ รพ.มหาราช: (1) สรุปนัดรายคน — นายพิมพ์ "สรุปนัดอากง" ในแชต 1:1 บอทตีความเป็นโหมดสรุปนัดจากบทสนทนาตอบคนละเรื่อง และสรุปนัดหมอรวมของรอบ 26 กรองรายคนไม่ได้ → กิ่ง deterministic ใหม่ (detect_person_summary_request/answer_person_summary) วางก่อนทั้งสรุปนัดหมอและโหมดสรุปนัด จับชื่อจริง ธงไท/เทียนชัย ที่ตาราง alias เดิมไม่มี (2) ถอดกฎขอใบส่งตัวออกจาก family_rules — น้องนกยืนยันเคสอานุกไม่ต้องขอใบส่งตัวเลยสำหรับนัดรักษาต่อเนื่องที่ รพ.มหาราช (Cancer Anywhere) นายยกเลิกอีเวนต์ขอใบส่งตัวในปฏิทินแล้ว แต่กฎที่ seed ไว้ใน bot_state ตั้งแต่รอบ 29 ยังอยู่ จะสร้างงานผิดต่อไปเงียบ ๆ → migration จับคู่เป๊ะถอดเฉพาะกฎเดิมออก + ไม่ seed กฎใดเป็นค่าเริ่มต้นอีก (3) ด่านกันซ้ำมองไม่เห็นอีเวนต์ทั้งวัน — รูปใบนัด Bone Scan เป็นนัดเดียวกับอีเวนต์ทั้งวันที่มีอยู่ บอทเสนอร่างซ้ำโดยไม่มีคำเตือน (นายต้องพิมพ์ "ไม่เอา" เอง) → find_suspected_duplicate เช็กอีเวนต์ทั้งวันด้วย (ข้อ ง) และร่างใบนัดจากรูปแนบบรรทัดเตือนนัดวันเดียวกัน — รายละเอียดเคสของแต่ละข้ออยู่ในคอมเมนต์ประจำส่วนของโค้ด)
+# BOT VERSION: 2026-12-02-r31 — รอบ 31 (เรื่องเดียวจากเคสจริงเช้า 2 ธ.ค. 2569: นายเทสต์ถามบอทแบบ 1:1 ว่า 'วันนี้มีนัดอะไรไหม' บอทเห็นเฉพาะปฏิทินครอบครัว ส่วนนัดงาน/นัดส่วนตัวของนายอยู่ในปฏิทินส่วนตัว (chaiwattosan@gmail.com) ที่บอทไม่เคยเห็น — นายสั่งให้บอทดูปฏิทินของนายด้วยเฉพาะตอนนายถามส่วนตัว ส่วนกลุ่มบ้านตั้งทองตอบเฉพาะปฏิทินบ้านตั้งทองตามเดิม; วิธีทำ: นายแชร์ปฏิทินส่วนตัวให้ service account ของบอทแบบ reader (อ่านอย่างเดียว) + ประตู qa_include_personal (ต้องเป็นแชต 1:1 จริงและผู้ถามเป็น ADMIN_USER_ID เท่านั้น) ส่งธง include_personal เข้า fetch_upcoming_events ให้ค้นสองปฏิทินรวมกันและติดป้าย [ปฏิทินส่วนตัว] ในคำตอบ — กลุ่ม/ห้อง/สมาชิกคนอื่น/ตัวเตือน/ทักทายเช้า/การสร้างนัด ไม่แตะเลย และถ้าดึงปฏิทินส่วนตัวพลาด (เช่นถูกถอนสิทธิ์แชร์) ให้ถอยไปตอบจากปฏิทินครอบครัวอย่างเดียว ห้ามล้มทั้งคำตอบ)
+# (ประวัติรอบ 30: 2026-12-01-r30 — รอบ 30 (3 เรื่องจากเคสจริงเช้า 1 ธ.ค. 2569 วันที่นายพาอากงไปทำ Bone Scan ที่ รพ.มหาราช: (1) สรุปนัดรายคน — นายพิมพ์ "สรุปนัดอากง" ในแชต 1:1 บอทตีความเป็นโหมดสรุปนัดจากบทสนทนาตอบคนละเรื่อง และสรุปนัดหมอรวมของรอบ 26 กรองรายคนไม่ได้ → กิ่ง deterministic ใหม่ (detect_person_summary_request/answer_person_summary) วางก่อนทั้งสรุปนัดหมอและโหมดสรุปนัด จับชื่อจริง ธงไท/เทียนชัย ที่ตาราง alias เดิมไม่มี (2) ถอดกฎขอใบส่งตัวออกจาก family_rules — น้องนกยืนยันเคสอานุกไม่ต้องขอใบส่งตัวเลยสำหรับนัดรักษาต่อเนื่องที่ รพ.มหาราช (Cancer Anywhere) นายยกเลิกอีเวนต์ขอใบส่งตัวในปฏิทินแล้ว แต่กฎที่ seed ไว้ใน bot_state ตั้งแต่รอบ 29 ยังอยู่ จะสร้างงานผิดต่อไปเงียบ ๆ → migration จับคู่เป๊ะถอดเฉพาะกฎเดิมออก + ไม่ seed กฎใดเป็นค่าเริ่มต้นอีก (3) ด่านกันซ้ำมองไม่เห็นอีเวนต์ทั้งวัน — รูปใบนัด Bone Scan เป็นนัดเดียวกับอีเวนต์ทั้งวันที่มีอยู่ บอทเสนอร่างซ้ำโดยไม่มีคำเตือน (นายต้องพิมพ์ "ไม่เอา" เอง) → find_suspected_duplicate เช็กอีเวนต์ทั้งวันด้วย (ข้อ ง) และร่างใบนัดจากรูปแนบบรรทัดเตือนนัดวันเดียวกัน — รายละเอียดเคสของแต่ละข้ออยู่ในคอมเมนต์ประจำส่วนของโค้ด))
 # (ประวัติรอบ 29: 2026-11-27-r29 — รอบ 29 (6 เรื่องจากเทสต์สดใบนัดของอานุกเช้า 27 พ.ย. 2569: (A) โฟลว์รอเวลาใบนัดโดน QA ตารางนัดแย่งตอบเพราะคำว่า "ตัดไหม" มีคำใบ้ "ไหม" ปนอยู่กลางคำ + คำตอบเต็มประโยคที่มีวันใหม่ไม่เคยลงนัดได้เลย → เช็กสถานะรอเวลาก่อนประตู QA, คำใบ้ "ไหม" นับเฉพาะท้ายประโยค, คำตอบแกะวัน+เวลาแบบเต็มประโยคได้ (B) ส่งรูปหลายใบของนัดเดียวกันไม่เปิดโฟลว์แข่งกัน/ไม่สร้างร่างซ้ำ — รวมเข้ากับเคสที่ค้างอยู่แทน (C) ถอด "ขั้นตอน" จากใบขั้นตอนบริการและช่องติ๊กบนใบนัดเป็นรายการมีโครงสร้าง ลงทั้งร่างและ description ของนัด (D) ร่างใบนัดที่รออยู่แก้ด้วยข้อความอย่าง "ผู้ป่วย ..." ได้เลย ไม่ต้องเริ่มใหม่ (E) กฎยืนพื้นใน bot_state (นัดมหาราชต้องขอใบส่งตัวล่วงหน้า 7 วัน) สร้างงานล่วงหน้าให้เอง + เช็กลิสต์ถามขั้นตอนพิเศษ/เงื่อนไขผูกนัดอื่นหลังยืนยันนัด + ตัวเตือนและสรุปเช้าดึงรายละเอียดใน description ขึ้นมาโชว์ (F) ชั้นเตือน 1440 ของนัด รพ. ข้ามได้เมื่อสรุปเช้าเล่าไปแล้ว ยกเว้นนัดที่มีการเตรียมตัวล่วงหน้า — นายเคาะ 27 พ.ย. แทนกฎ "ห้ามข้ามเด็ดขาด" เดิม — รายละเอียดเคสของแต่ละข้ออยู่ในคอมเมนต์ประจำส่วนของโค้ด))
 # (ประวัติรอบ 28: 2026-11-23-r28 — รอบ 28 (เรื่องเดียวจากเคสจริงเช้า 23 พ.ย. 2569: ทักทายเช้ากลุ่มไม่มีบรรทัดฝุ่นทั้งสองเมืองอีก ทั้งที่รอบ 25 แยก fetch ฝุ่น + แคช bot_state 36 ชม. ไว้แล้ว — host ฝุ่นของ Open-Meteo พลาดต่อเนื่องหลายวันจาก IP ร่วมของ Render จนแคชหมดอายุ โครงสร้างยังเป็น "แหล่งเดียว" อยู่ดี; รอบนี้เติม Air4Thai (สถานีวัดกรมควบคุมมลพิษ คนละโครงสร้างพื้นฐาน ตามบทเรียนแหล่งสำรองแบบ wttr.in ของฝั่งอากาศ) เป็นแหล่งสดชั้นสุดท้ายก่อนถอยไปแคช ใน fetch_pm25_line: ค่าสถานีเป็นค่าปัจจุบันของสถานีใกล้สุด ไม่ใช่สูงสุดของวัน จึงใช้ฟอร์แมตติดป้ายชื่อสถานี+เวลาวัดแยกต่างหาก และไม่เขียนลงแคช pm25 (แคชนั้นเก็บเฉพาะค่าสูงสุดรายวัน); นายเคาะให้เช้าหน้าหนาว/หน้าฝุ่น คนในบ้านจะตามดูและถามเรื่องฝุ่นกัน — สูตรเดียวกับที่ลงบอท Telegram เช้าเดียวกัน; คิวเดิมข้อ 1/2/4 ยังค้างไปรอบถัดไปเหมือนเดิม — ดู _fetch_pm25_air4thai))
 # BOT VERSION: 2026-11-22-r27 — รอบ 27 (ชุดแรก — ฟีดแบ็กนายเช้า 22 พ.ย. 2569 จากการเทียบบอท LINE กับ Telegram ในเช้าวันเดียวกัน; คิวข้อ 1/2/4 เดิมยังค้างไปรอบถัดไป): (1) ทักทายเช้าเรียงแบบ Telegram ที่นายชอบ: หัวข้อเรื่องนัดขึ้นก่อน อากาศไว้ท้ายสุด และอากาศเฉพาะวันนี้ — ตัดบรรทัดย่อพยากรณ์พรุ่งนี้/มะรืนนี้ออกจากทักทาย (ของเดิมรอบ 23 ข้อ 4(ก)) เพราะนายบอกว่ารก อยากรู้ให้ถามอากาศเป็นช่วงเอาเอง (คิวเดิมข้อ 5) (2) วันไม่มีนัดให้ทักทายบอกชัด ๆ ว่า "วันนี้ไม่มีนัดหมายครับ" แบบบอท Telegram (คิวเดิมข้อ 3 — เคสจริง 21-22 พ.ย.: LINE เงียบหายทั้งหัวข้อจนแยกไม่ออกว่าไม่มีนัดหรือบอทพัง) โดยมีธง ok จาก _today_schedule_entries ค้ำ: บอกได้เฉพาะเมื่ออ่านปฏิทินสำเร็จจริง อ่านพลาดห้ามพูดว่าไม่มีนัด (3) พิมพ์ "ผลบอล" ตอบผลการแข่งตรง ๆ และ "โปรแกรมบอล" ตอบโปรแกรมแข่งตรง ๆ ไม่ต้องอ้อมเปิดเมนูการ์ดก่อน (เคสจริง 22 พ.ย.: นายพิมพ์ ผลบอล ในแชต 1:1 แล้วบอทเงียบ เพราะคำนี้ไม่ใช่ทั้งคำเรียกเมนูและป้ายปุ่ม) (4) ถาม "ลอยกระทงวันไหน" ตอบได้ตรง ๆ (เคสจริง 21 พ.ย. เย็น: ต้องถามอ้อมว่า "วันพระถัดไปวันไหน" ถึงได้คำตอบ ทั้งที่อีเวนต์ในปฏิทินตั้งชื่อ "วันพระ (วันลอยกระทง)" ไว้อยู่แล้ว) — ดู answer_loy_krathong บนฐานรอบ 26
@@ -41,6 +42,13 @@ LINE_CHANNEL_SECRET = os.environ.get('LINE_CHANNEL_SECRET')
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
 FAMILY_GROUP_ID = os.environ.get('FAMILY_GROUP_ID')
 FAMILY_CALENDAR_ID = os.environ.get('FAMILY_CALENDAR_ID', 'primary')
+
+# รอบ 31: ปฏิทินส่วนตัวของนาย (chaiwattosan@gmail.com) — บอทอ่านได้เพราะนายแชร์
+# ให้ service account ของบอทแบบ reader (อ่านอย่างเดียว เขียน/ลบไม่ได้) เมื่อ
+# 2 ธ.ค. 2569 ใช้เฉพาะเส้นทางถาม-ตอบตารางนัดที่ผ่านประตู qa_include_personal
+# (แชต 1:1 ของนายคนเดียว) เท่านั้น — ห้ามใช้กับกลุ่ม/ห้อง/สมาชิกคนอื่น/ตัวเตือน/
+# ทักทายเช้า/การสร้างนัดเด็ดขาด นัดส่วนตัวของนายต้องไม่รั่วเข้ากลุ่มครอบครัว
+PERSONAL_CALENDAR_ID = os.environ.get('PERSONAL_CALENDAR_ID', 'chaiwattosan@gmail.com')
 
 # ลิงก์เว็บแอปครัว (Apps Script) — ค่าเริ่มต้นเป็น /dev สำหรับทดสอบเอง
 # พอ deploy เป็น /exec แล้ว ให้ตั้ง env KITCHEN_APP_URL ทับได้เลย ไม่ต้องแก้โค้ด
@@ -3235,28 +3243,63 @@ def fmt_thai_date(dt):
 def fmt_thai_datetime(dt):
     return f"{fmt_thai_date(dt)} เวลา {dt.strftime('%H:%M')} น."
 
-def fetch_upcoming_events(days=30, max_results=100):
+# ===== รอบ 31: ประตูปฏิทินส่วนตัวสำหรับถาม-ตอบตารางนัด =====
+# เคสจริงเช้า 2 ธ.ค. 2569: นายเทสต์ถามบอทแบบ 1:1 ว่า "วันนี้มีนัดอะไรไหม" บอทตอบ
+# ได้เฉพาะนัดในปฏิทินครอบครัว ส่วนนัดงาน/นัดส่วนตัวของนายอยู่ในปฏิทินส่วนตัวที่
+# บอทไม่เคยเห็น นายจึงสั่งให้บอทดูปฏิทินของนายด้วย "กรณีเรามาถามส่วนตัวเรื่องนัด
+# เรา" แต่ย้ำชัดว่ากลุ่มบ้านตั้งทองให้ตอบเฉพาะปฏิทินบ้านตั้งทอง — ประตูนี้จึงเข้ม
+# สองชั้น: ต้องเป็นแชต 1:1 จริง (ไม่มี group_id และไม่มี room_id) และผู้ถามต้อง
+# เป็น ADMIN_USER_ID (นาย) เท่านั้น สมาชิกคนอื่นถาม 1:1 หรือใครถามในกลุ่ม/ห้อง
+# จะได้ขอบเขตปฏิทินครอบครัวอย่างเดียวเหมือนเดิมทุกประการ กันนัดส่วนตัวของนาย
+# รั่วไปถึงคนอื่นผ่านบอท
+def qa_include_personal(event):
+    src = getattr(event, 'source', None)
+    if src is None:
+        return False
+    if getattr(src, 'group_id', None) or getattr(src, 'room_id', None):
+        return False
+    return getattr(src, 'user_id', None) == ADMIN_USER_ID
+
+def fetch_upcoming_events(days=30, max_results=100, include_personal=False):
     tz = pytz.timezone('Asia/Bangkok')
     now = datetime.now(tz)
     service = get_calendar_service()
-    res = service.events().list(
-        calendarId=FAMILY_CALENDAR_ID,
-        timeMin=now.isoformat(),
-        timeMax=(now + timedelta(days=days)).isoformat(),
-        singleEvents=True,
-        orderBy='startTime',
-        maxResults=max_results,
-    ).execute()
+    # รอบ 31: ค่าเริ่มต้นค้นเฉพาะปฏิทินครอบครัวเหมือนเดิมทุกประการ — เฉพาะเมื่อ
+    # include_personal=True (ซึ่งประตู qa_include_personal ตรวจแล้วว่าเป็นแชต
+    # 1:1 ของนาย) จึงค้นปฏิทินส่วนตัวของนายรวมเข้ามา ผลลัพธ์ติดป้าย source ไว้
+    # ให้ชั้นคำตอบติดป้าย [ปฏิทินส่วนตัว] แยกรายการได้ ถ้าดึงปฏิทินส่วนตัวพลาด
+    # (เช่น นายถอนสิทธิ์แชร์ทีหลัง) ให้ถอยไปตอบจากปฏิทินครอบครัวอย่างเดียว
+    # ห้ามล้มทั้งคำตอบ ส่วนปฏิทินครอบครัวพลาดยังโยน error ออกไปตามเดิม
+    calendars = [(FAMILY_CALENDAR_ID, 'family')]
+    if include_personal:
+        calendars.append((PERSONAL_CALENDAR_ID, 'personal'))
     out = []
-    for e in res.get('items', []):
-        s = e.get('start', {}).get('dateTime')
-        if not s:
-            continue  # ข้าม event แบบทั้งวัน (แบบเดียวกับตัวเตือน)
-        out.append({
-            'summary': e.get('summary', 'ไม่มีหัวข้อ'),
-            'start': datetime.fromisoformat(s).astimezone(tz),
-            'description': e.get('description', '') or '',
-        })
+    for calendar_id, source_tag in calendars:
+        try:
+            res = service.events().list(
+                calendarId=calendar_id,
+                timeMin=now.isoformat(),
+                timeMax=(now + timedelta(days=days)).isoformat(),
+                singleEvents=True,
+                orderBy='startTime',
+                maxResults=max_results,
+            ).execute()
+        except Exception as e:
+            if source_tag == 'personal':
+                print(f"fetch_upcoming_events: personal calendar failed, family only: {e}")
+                continue
+            raise
+        for e in res.get('items', []):
+            s = e.get('start', {}).get('dateTime')
+            if not s:
+                continue  # ข้าม event แบบทั้งวัน (แบบเดียวกับตัวเตือน)
+            out.append({
+                'summary': e.get('summary', 'ไม่มีหัวข้อ'),
+                'start': datetime.fromisoformat(s).astimezone(tz),
+                'description': e.get('description', '') or '',
+                'source': source_tag,
+            })
+    out.sort(key=lambda e: e['start'])
     return out
 
 # ชื่อเดือนแบบเต็ม + ตัวย่อ — ใช้แปลงคำถามที่ระบุเดือนด้วยชื่อ (เพิ่ม 30 ต.ค. 2569)
@@ -3589,15 +3632,21 @@ def is_medical_summary_request(text):
     return (any(s in t for s in MEDICAL_SUMMARY_SUBJECTS)
             and any(c in t for c in MEDICAL_SUMMARY_CUES))
 
-def answer_medical_summary():
+def answer_medical_summary(include_personal=False):
     # ตอบรายการนัดการแพทย์ทั้งหมดใน 180 วันข้างหน้า เรียงตามเวลา — ไม่มีนัดให้บอกชัดว่าไม่มี
-    events = fetch_upcoming_events(days=180, max_results=250)
+    # รอบ 31: include_personal (เฉพาะแชต 1:1 ของนาย) รวมปฏิทินส่วนตัวของนายด้วย
+    # รายการจากปฏิทินส่วนตัวติดป้าย [ปฏิทินส่วนตัว] ท้ายบรรทัด
+    events = fetch_upcoming_events(days=180, max_results=250, include_personal=include_personal)
     meds = [e for e in events if is_hospital_appointment(e['summary'], e['description'])]
+    cal_label = 'ปฏิทินครอบครัวและปฏิทินส่วนตัว' if include_personal else 'ปฏิทินครอบครัว'
     if not meds:
-        return "🏥 ใน 180 วันข้างหน้า ยังไม่มีนัดหาหมอ/นัดทางการแพทย์ในปฏิทินครอบครัวครับ"
+        return f"🏥 ใน 180 วันข้างหน้า ยังไม่มีนัดหาหมอ/นัดทางการแพทย์ใน{cal_label}ครับ"
     lines = [f"🏥 นัดหาหมอทั้งหมดใน 180 วันข้างหน้า ({len(meds)} นัด) ครับ"]
     for e in meds:
-        lines.append(f"• {fmt_thai_datetime(e['start'])} — {e['summary']}")
+        line = f"• {fmt_thai_datetime(e['start'])} — {e['summary']}"
+        if e.get('source') == 'personal':
+            line += ' [ปฏิทินส่วนตัว]'
+        lines.append(line)
     return "\n".join(lines)
 
 # ===== รอบ 30 ข้อ 1: สรุปนัด "รายคน" (นัดของอากง / อานุกเหลือนัดอะไรบ้าง) =====
@@ -3644,32 +3693,42 @@ def detect_person_summary_request(text):
             return canonical
     return None
 
-def answer_person_summary(person, hospital_only=False):
+def answer_person_summary(person, hospital_only=False, include_personal=False):
     # รายการนัดของคนเดียวใน 180 วันข้างหน้า เรียงตามเวลา — จับคู่จากหัวข้อ +
     # รายละเอียดของอีเวนต์ด้วยชุดชื่อจับคู่ของคนนั้น (รวมชื่อจริงบนใบนัด)
     # ไม่มีนัดให้บอกชัดว่าไม่มี แบบเดียวกับสรุปนัดหมอรวมของรอบ 26
+    # รอบ 31: include_personal (เฉพาะแชต 1:1 ของนาย) รวมปฏิทินส่วนตัวของนายด้วย
+    # รายการจากปฏิทินส่วนตัวติดป้าย [ปฏิทินส่วนตัว] ท้ายบรรทัด
     match_names = next(m for c, _a, m in PERSON_SUMMARY_PEOPLE if c == person)
-    events = fetch_upcoming_events(days=180, max_results=250)
+    events = fetch_upcoming_events(days=180, max_results=250, include_personal=include_personal)
     mine = [e for e in events
             if any(n in f"{e['summary']} {e['description']}" for n in match_names)]
     if hospital_only:
         mine = [e for e in mine
                 if is_hospital_appointment(e['summary'], e['description'])]
     scope = 'นัดหาหมอ' if hospital_only else 'นัด'
+    cal_label = 'ปฏิทินครอบครัวและปฏิทินส่วนตัว' if include_personal else 'ปฏิทินครอบครัว'
     if not mine:
-        return f"🔍 ใน 180 วันข้างหน้า ยังไม่มี{scope}ของ{person}ในปฏิทินครอบครัวครับ"
+        return f"🔍 ใน 180 วันข้างหน้า ยังไม่มี{scope}ของ{person}ใน{cal_label}ครับ"
     lines = [f"📋 {scope}ของ{person}ใน 180 วันข้างหน้า ({len(mine)} นัด) ครับ"]
     for e in mine:
-        lines.append(f"• {fmt_thai_datetime(e['start'])} — {e['summary']}")
+        line = f"• {fmt_thai_datetime(e['start'])} — {e['summary']}"
+        if e.get('source') == 'personal':
+            line += ' [ปฏิทินส่วนตัว]'
+        lines.append(line)
     return "\n".join(lines)
 
-def answer_schedule_question(text):
+def answer_schedule_question(text, include_personal=False):
+    # รอบ 31: ป้ายขอบเขตปฏิทินของคำตอบ — โหมดรวมปฏิทินส่วนตัว (เฉพาะแชต 1:1
+    # ของนาย) ต้องบอกชัดว่าคำตอบมาจากสองปฏิทิน ไม่ใช่ปฏิทินครอบครัวอย่างเดียว
+    # ทั้งในข้อความ deterministic และใน prompt ที่ส่งให้ AI เรียบเรียง
+    cal_label = 'ปฏิทินครอบครัวและปฏิทินส่วนตัว' if include_personal else 'ปฏิทินครอบครัว'
     tz = pytz.timezone('Asia/Bangkok')
     now = datetime.now(tz)
     start, end = schedule_window(text, now)
     # ดึง event ให้ครอบคลุมกรอบที่ถามจริง (เดือนหน้าอาจไกลถึง ~62 วัน) + เผื่อ maxResults กัน event กิจวัตรรายวันดันรายการจริงหลุด
     fetch_days = max(30, (end - now).days + 1)
-    events = fetch_upcoming_events(fetch_days, max_results=250)
+    events = fetch_upcoming_events(fetch_days, max_results=250, include_personal=include_personal)
     # คำถามวันพระตอบด้วยโค้ดล้วน ๆ (แม่นยำ ไม่ต้องใช้ AI)
     # รอบ 27: คำถามวันลอยกระทงก็โค้ดล้วน ๆ เช่นกัน — ต้องเช็กก่อนกิ่งวันพระ
     # เพราะชื่ออีเวนต์มีคำว่า "วันพระ" ปนอยู่ ("วันพระ (วันลอยกระทง)")
@@ -3685,10 +3744,10 @@ def answer_schedule_question(text):
     if 'วันพระ' in text:
         return answer_wan_phra(text, events)
     if not events:
-        return "ช่วงนี้ยังไม่มีนัดอะไรในปฏิทินครอบครัวเลยครับ"
+        return f"ช่วงนี้ยังไม่มีนัดอะไรใน{cal_label}เลยครับ"
     sel = [e for e in events if start <= e['start'] < end]
     if not sel:
-        return "ช่วงที่ถาม ยังไม่มีนัดในปฏิทินครอบครัวครับ"
+        return f"ช่วงที่ถาม ยังไม่มีนัดใน{cal_label}ครับ"
     # ยุบ event กิจวัตรที่ชื่อซ้ำกันเยอะ ๆ (เช่น เปิดไฟหน้าบ้านทุกวัน) ให้เหลือรายการเดียว กันคำตอบรก
     # ยกเว้น "วันพระ": ชื่อซ้ำกันทุกครั้งแต่เป็นคนละวันที่มีความหมาย — ยุบแล้วคำตอบจะเหลือแค่วันแรก
     # (เคสจริง 22 ต.ค.: ถามนัดเดือน พ.ย. คำตอบโผล่แค่วันพระ 3 กับ 24 พ.ย. เพราะ 9/17 โดนยุบ ส่วน 24 รอดเพราะชื่อต่างเป็น "วันพระ (วันลอยกระทง)")
@@ -3702,6 +3761,8 @@ def answer_schedule_question(text):
             continue
         seen.add(e['summary'])
         line = f"- {fmt_thai_datetime(e['start'])}: {e['summary']}"
+        if e.get('source') == 'personal':
+            line += ' [ปฏิทินส่วนตัว]'
         if e['description']:
             line += f" ({e['description']})"
         if dedupable and counts[e['summary']] > 1:
@@ -3729,7 +3790,7 @@ def answer_schedule_question(text):
 คำถามจากสมาชิกในครอบครัว: "{text}"
 ช่วงเวลาที่คำถามหมายถึง (โค้ดกำหนดให้แล้ว ใช้เรียกวันตามนี้เป๊ะ ๆ ห้ามเดาวันเอง): {window_label}
 
-รายการนัดในปฏิทินครอบครัว (เฉพาะช่วงที่เกี่ยวข้อง):
+รายการนัดใน{cal_label} (เฉพาะช่วงที่เกี่ยวข้อง):
 {listing}
 
 ตอบคำถามเป็นภาษาไทย สั้น กระชับ เป็นกันเอง ใช้ข้อมูลจากรายการนัดข้างบนเท่านั้น ห้ามแต่งนัดที่ไม่มีในรายการเด็ดขาด
@@ -5183,17 +5244,23 @@ def handle_text_message(event):
         # รวมทุกคน และต้องไม่ไหลไปชนโหมดสรุปนัดจากบทสนทนา (ขั้น 0.7) ที่จับคำว่า
         # "สรุปนัด" เฉย ๆ อยู่แล้ว ถ้าข้อความเอ่ยเรื่องหมอ/โรงพยาบาลด้วย ให้กรอง
         # เฉพาะนัดการแพทย์ของคนนั้น (ธง hospital_only)
+        # รอบ 31: ประตูปฏิทินส่วนตัว — คำนวณครั้งเดียวก่อนทุกกิ่งถาม-ตอบของขั้น
+        # 0.5 (True เฉพาะแชต 1:1 ของนาย ดู qa_include_personal) แล้วส่งต่อให้
+        # ทุกฟังก์ชันคำตอบของขั้นนี้ กิ่งอื่นของบอท (สร้างนัด/ตัวเตือน/ทักทาย)
+        # ไม่ได้รับธงนี้และยังเห็นเฉพาะปฏิทินครอบครัวเหมือนเดิม
+        _inc_personal = qa_include_personal(event)
         _person_asked = detect_person_summary_request(msg_text)
         if _person_asked:
             try:
                 qa_answer = answer_person_summary(
                     _person_asked,
-                    hospital_only=any(s in msg_text for s in MEDICAL_SUMMARY_SUBJECTS))
+                    hospital_only=any(s in msg_text for s in MEDICAL_SUMMARY_SUBJECTS),
+                    include_personal=_inc_personal)
             except Exception as e:
                 print(f"Person summary error: {e}")
         elif is_medical_summary_request(msg_text):
             try:
-                qa_answer = answer_medical_summary()
+                qa_answer = answer_medical_summary(include_personal=_inc_personal)
             except Exception as e:
                 print(f"Medical summary error: {e}")
         elif addressed_to_bot and not msg_text:
@@ -5204,7 +5271,7 @@ def handle_text_message(event):
             # กันไว้ 2 ชั้น: ข้อความขอสรุป "รูป" มีโฟลว์เฉพาะของมัน (บทเรียน 23 ต.ค.) และคำสั่งสร้างนัด
             # ชัด ๆ ต้องไหลไปโฟลว์สร้างนัดตามเดิม ไม่ใช่โดนแย่งมาตอบเป็นรายการนัด
             try:
-                qa_answer = answer_schedule_question(msg_text)
+                qa_answer = answer_schedule_question(msg_text, include_personal=_inc_personal)
             except Exception as e:
                 print(f"Schedule Q&A (mention) error: {e}")
         elif is_image_summary_request(msg_text):
@@ -5212,7 +5279,7 @@ def handle_text_message(event):
             qa_answer = "ขออภัยครับ ตอนนี้บอทยังสรุปเนื้อหาจากรูปในแชตไม่ได้ครับ 📷 รูปถูกบันทึกเข้าชีตให้เรียบร้อยแล้ว ถ้าต้องการให้สรุปเป็นนัดหรือลงปฏิทิน พิมพ์รายละเอียดเป็นข้อความมาได้เลยครับ"
         elif is_schedule_question(msg_text):
             try:
-                qa_answer = answer_schedule_question(msg_text)
+                qa_answer = answer_schedule_question(msg_text, include_personal=_inc_personal)
             except Exception as e:
                 print(f"Schedule Q&A error: {e}")
         if not qa_answer:
@@ -5220,7 +5287,7 @@ def handle_text_message(event):
             follow_q = qa_followup_question(msg_text, qa_scope(event))
             if follow_q:
                 try:
-                    qa_answer = answer_schedule_question(follow_q)
+                    qa_answer = answer_schedule_question(follow_q, include_personal=_inc_personal)
                 except Exception as e:
                     print(f"Schedule Q&A follow-up error: {e}")
         if qa_answer:
