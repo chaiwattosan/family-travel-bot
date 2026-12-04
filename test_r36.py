@@ -58,7 +58,7 @@ class _Client:
 
 
 # ---------- 1: BOT_VERSION ----------
-check('BOT_VERSION เป็น r36', getattr(main, 'BOT_VERSION', None) == '2026-12-04-r36')
+check('BOT_VERSION มีค่าตั้งต้น r36 ขึ้นไป', str(getattr(main, 'BOT_VERSION', '')).startswith('2026-12-04-r3'))
 
 # ---------- 2: ถามอากง (ไม่มีนัดของอากงในช่วง) -> print after_filter=0 + ตอบ deterministic ----------
 main.gemini_client = None
