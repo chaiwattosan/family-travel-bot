@@ -1,5 +1,5 @@
 import os
-# BOT VERSION: 2026-12-04-r37 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
+# BOT VERSION: 2026-12-04-r38 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
 # (ประวัติรอบ 34: 2026-12-04-r34 — รอบ 34 (เรื่องเดียวจากเคสต่อเนื่อง 3–4 ธ.ค. 2569: ตัว diagnostic รอบ 33 ที่ให้บอทบันทึกประเทศ IP ขาออกตอนสตาร์ต deploy ขึ้นจริง 4 ธ.ค. 08:37 แต่ตัวมันเองเช็กไม่สำเร็จ — log ออก 'lookup error (non-fatal): HTTP Error 403' เพราะ ip-api.com ตัวฟรีใช้ผ่าน HTTPS ไม่ได้ (HTTPS เป็นฟีเจอร์เสียเงิน; พิสูจน์ซ้ำจากเครื่อง Muse: https=403, http=ปกติ) รอบนี้จึงถาม 3 แหล่งเรียงลำดับ Cloudflare trace (HTTPS) → ip-api ผ่าน HTTP → ipapi.co จนกว่าจะได้ประเทศ; ยังเป็น diagnostic อย่างเดียว ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 33: 2026-12-04-r33 — รอบ 33 (เรื่องเดียวจากเคสจริง 3 ธ.ค. 2569: Gemini ตอบ 'User location is not supported for the API use' ทุกเส้นทาง AI หลัง deploy r32 ทั้งที่ redeploy เปลี่ยน instance แล้วก็ยังแดงชุดเดิม — ปัญหาอยู่ระดับภูมิภาค/IP ขาออกร่วมของ Render หรือฝั่ง key ไม่ใช่ instance รายตัว; รอบนี้แค่บันทึกประเทศของ IP ขาออกตอนสตาร์ตลง log (thread แยก ไม่ขวาง boot ของ gunicorn) เพื่อตัดเชือกก่อนเลือกทางแก้ ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 32: 2026-12-03-r32 — รอบ 32 (เรื่องเดียวจากเคสจริงเช้า 2–3 ธ.ค. 2569: ทักทายเช้าไม่มีทั้งอากาศและฝุ่น 2 เช้าติด ทั้งที่รอบ 25/28 แยกชั้นฝุ่นไว้แล้ว — เช็ก log Render ยืนยันต้นเหตุซ้อนกัน 3 ชั้น: Open-Meteo ตอบ 429 จาก IP ร่วมของ Render free, wttr.in ล่ม 500 พร้อมกัน และ deploy r31 ล้างแคชอากาศในหน่วยความจำพอดี ส่วนชั้นที่ทำให้ฝุ่นหายตามไปด้วยคือโครงสร้าง fetch_city_weather เอง ที่เรียก fetch_pm25_line เฉพาะกิ่งที่อากาศสำเร็จ ทั้งที่ฝุ่นมีแหล่งของตัวเองที่ไม่ได้ล่มตาม; รอบนี้ (1) fetch_json_url retry พร้อม backoff เมื่อเจอ 429/5xx สูงสุด 3 ครั้ง (2) แคชอากาศเขียนลง bot_state คู่กับหน่วยความจำ — deploy/รีสตาร์ตแล้วแคชยังอยู่ ทุกแหล่งล่มให้เสิร์ฟแคชของวันนี้ พร้อมป้ายเวลาข้อมูลแทนตัดส่วนอากาศทิ้ง (3) ดึงบรรทัดฝุ่นอิสระจากผลอากาศเสมอ อากาศล่มสนิทไม่มีแคชก็ยังโชว์บรรทัดฝุ่นได้ — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
@@ -19,6 +19,7 @@ import re
 import json
 import time
 import hashlib
+import unicodedata
 import base64
 import urllib.request
 import urllib.parse
@@ -90,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-04-r37'
+BOT_VERSION = '2026-12-04-r38'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -3797,18 +3798,31 @@ PERSON_SUMMARY_CUES = ('เหลือ', 'สรุป', 'ทั้งหมด
 PERSON_SUMMARY_BLOCKERS = ('ลงนัด', 'สร้างนัด', 'ฝากนัด', 'ทำนัด', 'เพิ่มนัด',
                            'ใบนัด', 'จากรูป')
 
+def _squeeze_for_match(t):
+    # รอบ 38: บีบข้อความให้เหลือ "โครง" ก่อนจับคู่ชื่อคน/คำใบ้ — ตัดอักขระหมวด
+    # Cf (format ล่องหนทุกชนิด) และเครื่องหมายประกอบ (Mn/Me: วรรณยุกต์ สระบน/
+    # ล่าง การันต์ ฯลฯ) ออก ใช้บีบ "ทั้งสองฝั่ง" (ข้อความที่ผู้ใช้พิมพ์ และชุด
+    # คำค้น) ด้วยกฎเดียวกันเสมอ การจับคู่จึงไม่พังแม้ต้นทาง (LINE mention/
+    # คีย์บอร์ด) แทรกอักขระประกอบแปลก ๆ กลางชื่อมา — ชุดชื่อของเราต่างกันที่
+    # พยัญชนะและสระหลัก ไม่ได้ต่างกันที่เครื่องหมายประกอบ การบีบจึงไม่ทำให้
+    # ชื่อชนกัน (เทสต์รอบ 38 เช็กชุดชื่อ/คำใบ้/ตัวกันพลาดหลังบีบไว้ครบ)
+    return ''.join(c for c in (t or '')
+                   if unicodedata.category(c) not in ('Cf', 'Mn', 'Me'))
+
+
 def detect_person_summary_request(text):
     # คืนชื่อหลักของคนที่ถูกถาม หรือ None — ต้องครบ 3 ชั้น: มีคำว่า "นัด" + มีชื่อคน
     # + มีสัญญาณขอรายการ และไม่มีคำกริยาสร้างนัด/งานรูปปน (สงสัยให้ปล่อยโฟลว์เดิม)
-    t = text or ''
-    if 'นัด' not in t:
+    # รอบ 38: จับคู่บนข้อความบีบ (ดู _squeeze_for_match) — คำค้นทุกชุดบีบด้วยกฎเดียวกัน
+    t = _squeeze_for_match(text)
+    if _squeeze_for_match('นัด') not in t:
         return None
-    if any(b in t for b in PERSON_SUMMARY_BLOCKERS):
+    if any(_squeeze_for_match(b) in t for b in PERSON_SUMMARY_BLOCKERS):
         return None
-    if not any(c in t for c in PERSON_SUMMARY_CUES):
+    if not any(_squeeze_for_match(c) in t for c in PERSON_SUMMARY_CUES):
         return None
     for canonical, ask_names, _match_names in PERSON_SUMMARY_PEOPLE:
-        if any(n in t for n in ask_names):
+        if any(_squeeze_for_match(n) in t for n in ask_names):
             return canonical
     return None
 
@@ -3877,14 +3891,15 @@ def detect_person_in_schedule_question(text):
     # เรื่องวันหยุดจะโดนกรองผิดคน (3) ข้อความมีคำกริยาสร้างนัด/งานรูป (ชุด
     # PERSON_SUMMARY_BLOCKERS ของรอบ 30) ไม่กรอง — ปกติไม่ควรหลุดมาถึงทาง QA
     # อยู่แล้ว กันซ้ำไว้อีกชั้น
-    t = text or ''
-    if any(b in t for b in PERSON_SUMMARY_BLOCKERS):
+    # รอบ 38: จับคู่บนข้อความบีบ (ดู _squeeze_for_match) — ชื่อและเงื่อนไข "วันพ่อ" บีบด้วยกฎเดียวกัน
+    t = _squeeze_for_match(text)
+    if any(_squeeze_for_match(b) in t for b in PERSON_SUMMARY_BLOCKERS):
         return None
     found = []
     for canonical, ask_names, _match_names in PERSON_SUMMARY_PEOPLE:
-        names = list(ask_names)
-        if 'วันพ่อ' in t and 'พ่อ' in names:
-            names.remove('พ่อ')
+        names = [_squeeze_for_match(n) for n in ask_names]
+        if _squeeze_for_match('วันพ่อ') in t and _squeeze_for_match('พ่อ') in names:
+            names.remove(_squeeze_for_match('พ่อ'))
         if any(n in t for n in names):
             found.append(canonical)
     return found[0] if len(found) == 1 else None
@@ -5371,8 +5386,10 @@ def split_bot_mention(event, text):
     # ไม่กรองเนียน ๆ — ล้าง U+200B/U+200C/U+200D/U+FEFF ออกและแปลง NBSP
     # เป็นช่องว่างปกติตรงนี้ ทุกโฟลว์ปลายน้ำจะได้ข้อความสะอาดชุดเดียวกัน
     t = t.replace('\u00a0', ' ')
-    for _zw in ('\u200b', '\u200c', '\u200d', '\ufeff'):
-        t = t.replace(_zw, '')
+    # รอบ 38: เปลี่ยนจากรายการอักขระตายตัว (รอบ 37 พิสูจน์แล้วว่าไม่พอ — log
+    # 11:37 น. บน build r37 ยังจับชื่อในกลุ่มไม่ได้) เป็นล้างอักขระหมวด Cf
+    # (format characters) ทุกตัวตาม Unicode category แทน
+    t = ''.join(c for c in t if unicodedata.category(c) != 'Cf')
     addressed = False
     try:
         mention = getattr(event.message, 'mention', None)
@@ -5474,7 +5491,7 @@ def handle_text_message(event):
         # ไม่ได้รับธงนี้และยังเห็นเฉพาะปฏิทินครอบครัวเหมือนเดิม
         _inc_personal = qa_include_personal(event)
         _person_asked = detect_person_summary_request(msg_text)
-        print(f"[QA-route] text={msg_text!r} summary_person={_person_asked} addressed={addressed_to_bot} personal={_inc_personal}")
+        print(f"[QA-route] text={msg_text!r} summary_person={_person_asked} addressed={addressed_to_bot} personal={_inc_personal} odd={[hex(ord(c)) for c in msg_text if ord(c) > 0x0E7F]}")
         if _person_asked:
             try:
                 qa_answer = answer_person_summary(

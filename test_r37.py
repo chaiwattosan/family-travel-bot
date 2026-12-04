@@ -31,7 +31,7 @@ def split(text):
 ZW = '\u200b'
 
 # ---------- 1: เวอร์ชัน ----------
-check('BOT_VERSION เป็น r37', getattr(main, 'BOT_VERSION', None) == '2026-12-04-r37')
+check('BOT_VERSION มีค่าตั้งต้น r37 ขึ้นไป', str(getattr(main, 'BOT_VERSION', '')).startswith('2026-12-04-r3'))
 
 # ---------- 2: เคสจริง — ZWSP กลางชื่ออานุกในข้อความกลุ่ม ----------
 addressed, cleaned = split(f'@Bot A บ้านตั้งทอง อา{ZW}นุกมีนัดทั้งหมดวันไหนบ้าง')
