@@ -1,5 +1,6 @@
 import os
-# BOT VERSION: 2026-12-04-r33 — รอบ 33 (เรื่องเดียวจากเคสจริง 3 ธ.ค. 2569: Gemini ตอบ 'User location is not supported for the API use' ทุกเส้นทาง AI หลัง deploy r32 ทั้งที่ redeploy เปลี่ยน instance แล้วก็ยังแดงชุดเดิม — ปัญหาอยู่ระดับภูมิภาค/IP ขาออกร่วมของ Render หรือฝั่ง key ไม่ใช่ instance รายตัว; รอบนี้แค่บันทึกประเทศของ IP ขาออกตอนสตาร์ตลง log (thread แยก ไม่ขวาง boot ของ gunicorn) เพื่อตัดเชือกก่อนเลือกทางแก้ ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป)
+# BOT VERSION: 2026-12-04-r34 — รอบ 34 (เรื่องเดียวจากเคสต่อเนื่อง 3–4 ธ.ค. 2569: ตัว diagnostic รอบ 33 ที่ให้บอทบันทึกประเทศ IP ขาออกตอนสตาร์ต deploy ขึ้นจริง 4 ธ.ค. 08:37 แต่ตัวมันเองเช็กไม่สำเร็จ — log ออก 'lookup error (non-fatal): HTTP Error 403' เพราะ ip-api.com ตัวฟรีใช้ผ่าน HTTPS ไม่ได้ (HTTPS เป็นฟีเจอร์เสียเงิน; พิสูจน์ซ้ำจากเครื่อง Muse: https=403, http=ปกติ) รอบนี้จึงถาม 3 แหล่งเรียงลำดับ Cloudflare trace (HTTPS) → ip-api ผ่าน HTTP → ipapi.co จนกว่าจะได้ประเทศ; ยังเป็น diagnostic อย่างเดียว ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป)
+# (ประวัติรอบ 33: 2026-12-04-r33 — รอบ 33 (เรื่องเดียวจากเคสจริง 3 ธ.ค. 2569: Gemini ตอบ 'User location is not supported for the API use' ทุกเส้นทาง AI หลัง deploy r32 ทั้งที่ redeploy เปลี่ยน instance แล้วก็ยังแดงชุดเดิม — ปัญหาอยู่ระดับภูมิภาค/IP ขาออกร่วมของ Render หรือฝั่ง key ไม่ใช่ instance รายตัว; รอบนี้แค่บันทึกประเทศของ IP ขาออกตอนสตาร์ตลง log (thread แยก ไม่ขวาง boot ของ gunicorn) เพื่อตัดเชือกก่อนเลือกทางแก้ ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 32: 2026-12-03-r32 — รอบ 32 (เรื่องเดียวจากเคสจริงเช้า 2–3 ธ.ค. 2569: ทักทายเช้าไม่มีทั้งอากาศและฝุ่น 2 เช้าติด ทั้งที่รอบ 25/28 แยกชั้นฝุ่นไว้แล้ว — เช็ก log Render ยืนยันต้นเหตุซ้อนกัน 3 ชั้น: Open-Meteo ตอบ 429 จาก IP ร่วมของ Render free, wttr.in ล่ม 500 พร้อมกัน และ deploy r31 ล้างแคชอากาศในหน่วยความจำพอดี ส่วนชั้นที่ทำให้ฝุ่นหายตามไปด้วยคือโครงสร้าง fetch_city_weather เอง ที่เรียก fetch_pm25_line เฉพาะกิ่งที่อากาศสำเร็จ ทั้งที่ฝุ่นมีแหล่งของตัวเองที่ไม่ได้ล่มตาม; รอบนี้ (1) fetch_json_url retry พร้อม backoff เมื่อเจอ 429/5xx สูงสุด 3 ครั้ง (2) แคชอากาศเขียนลง bot_state คู่กับหน่วยความจำ — deploy/รีสตาร์ตแล้วแคชยังอยู่ ทุกแหล่งล่มให้เสิร์ฟแคชของวันนี้ พร้อมป้ายเวลาข้อมูลแทนตัดส่วนอากาศทิ้ง (3) ดึงบรรทัดฝุ่นอิสระจากผลอากาศเสมอ อากาศล่มสนิทไม่มีแคชก็ยังโชว์บรรทัดฝุ่นได้ — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 31: 2026-12-02-r31 — รอบ 31 (เรื่องเดียวจากเคสจริงเช้า 2 ธ.ค. 2569: นายเทสต์ถามบอทแบบ 1:1 ว่า 'วันนี้มีนัดอะไรไหม' บอทเห็นเฉพาะปฏิทินครอบครัว ส่วนนัดงาน/นัดส่วนตัวของนายอยู่ในปฏิทินส่วนตัว (chaiwattosan@gmail.com) ที่บอทไม่เคยเห็น — นายสั่งให้บอทดูปฏิทินของนายด้วยเฉพาะตอนนายถามส่วนตัว ส่วนกลุ่มบ้านตั้งทองตอบเฉพาะปฏิทินบ้านตั้งทองตามเดิม; วิธีทำ: นายแชร์ปฏิทินส่วนตัวให้ service account ของบอทแบบ reader (อ่านอย่างเดียว) + ประตู qa_include_personal (ต้องเป็นแชต 1:1 จริงและผู้ถามเป็น ADMIN_USER_ID เท่านั้น) ส่งธง include_personal เข้า fetch_upcoming_events ให้ค้นสองปฏิทินรวมกันและติดป้าย [ปฏิทินส่วนตัว] ในคำตอบ — กลุ่ม/ห้อง/สมาชิกคนอื่น/ตัวเตือน/ทักทายเช้า/การสร้างนัด ไม่แตะเลย และถ้าดึงปฏิทินส่วนตัวพลาด (เช่นถูกถอนสิทธิ์แชร์) ให้ถอยไปตอบจากปฏิทินครอบครัวอย่างเดียว ห้ามล้มทั้งคำตอบ))
 # (ประวัติรอบ 30: 2026-12-01-r30 — รอบ 30 (3 เรื่องจากเคสจริงเช้า 1 ธ.ค. 2569 วันที่นายพาอากงไปทำ Bone Scan ที่ รพ.มหาราช: (1) สรุปนัดรายคน — นายพิมพ์ "สรุปนัดอากง" ในแชต 1:1 บอทตีความเป็นโหมดสรุปนัดจากบทสนทนาตอบคนละเรื่อง และสรุปนัดหมอรวมของรอบ 26 กรองรายคนไม่ได้ → กิ่ง deterministic ใหม่ (detect_person_summary_request/answer_person_summary) วางก่อนทั้งสรุปนัดหมอและโหมดสรุปนัด จับชื่อจริง ธงไท/เทียนชัย ที่ตาราง alias เดิมไม่มี (2) ถอดกฎขอใบส่งตัวออกจาก family_rules — น้องนกยืนยันเคสอานุกไม่ต้องขอใบส่งตัวเลยสำหรับนัดรักษาต่อเนื่องที่ รพ.มหาราช (Cancer Anywhere) นายยกเลิกอีเวนต์ขอใบส่งตัวในปฏิทินแล้ว แต่กฎที่ seed ไว้ใน bot_state ตั้งแต่รอบ 29 ยังอยู่ จะสร้างงานผิดต่อไปเงียบ ๆ → migration จับคู่เป๊ะถอดเฉพาะกฎเดิมออก + ไม่ seed กฎใดเป็นค่าเริ่มต้นอีก (3) ด่านกันซ้ำมองไม่เห็นอีเวนต์ทั้งวัน — รูปใบนัด Bone Scan เป็นนัดเดียวกับอีเวนต์ทั้งวันที่มีอยู่ บอทเสนอร่างซ้ำโดยไม่มีคำเตือน (นายต้องพิมพ์ "ไม่เอา" เอง) → find_suspected_duplicate เช็กอีเวนต์ทั้งวันด้วย (ข้อ ง) และร่างใบนัดจากรูปแนบบรรทัดเตือนนัดวันเดียวกัน — รายละเอียดเคสของแต่ละข้ออยู่ในคอมเมนต์ประจำส่วนของโค้ด))
@@ -83,29 +84,55 @@ else:
 # ชื่อโมเดล Gemini — เปลี่ยนรุ่นครั้งต่อไปแก้บรรทัดนี้บรรทัดเดียว (free tier: 3.5-flash-lite = 500 ครั้ง/วัน)
 GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
-# ===== รอบ 33: บันทึกประเทศของ IP ขาออกตอนสตาร์ต (diagnostic อย่างเดียว) =====
-# เคสจริง 3 ธ.ค. 2569: Gemini ปฏิเสธทุกเส้นทาง AI ด้วย 'User location is not supported
-# for the API use' — log 18:41 กับ 18:45 บน instance ใหม่หลัง manual deploy เป็น error
-# ชุดเดิมเป๊ะ ทั้งที่เซิร์ฟเวอร์เปลี่ยนตัวแล้ว แปลว่าต้นเหตุไม่ใช่ instance เสียรายตัว
-# แต่อยู่ระดับใหญ่กว่านั้น: IP ขาออกของ Render ทั้งภูมิภาคถูก Google อ่านเป็นประเทศที่
-# Gemini API ไม่รองรับ หรือติดที่ฝั่ง key เอง — กด deploy ซ้ำไม่หาย ต้องรู้ก่อนว่า
-# Google เห็น IP นี้เป็นประเทศอะไร ฟังก์ชันนี้จึงถาม ip-api.com ครั้งเดียวตอนสตาร์ต
-# แล้ว print ประเทศ+IP ลง log Render เท่านั้น: ไม่แตะพฤติกรรมบอท ไม่เก็บอะไรลง state
-# ไม่ส่งอะไรออกนอกเหนือจากคำถาม IP ของตัวเอง (IP ที่ได้คือ IP ร่วมของ Render ไม่ใช่
-# ข้อมูลส่วนบุคคลของสมาชิกบ้าน) ถ้าเช็กไม่ได้ให้เงียบ ห้ามล้มสตาร์ตเด็ดขาด
+# ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
+# ต่อจากรอบ 33 (เคส Gemini 'User location is not supported' 3 ธ.ค. 2569 — ต้องรู้ก่อนว่า
+# Google เห็น IP ขาออกของบอทเป็นประเทศอะไร) รอบ 33 deploy ขึ้นจริง 4 ธ.ค. 08:37 น.
+# แต่ตัว diagnostic เองกลับเช็กไม่สำเร็จ: log ออกมาเป็น '[r33-egress] lookup error
+# (non-fatal): HTTP Error 403: Forbidden' — สาเหตุคือ ip-api.com ตัวฟรีเปิดให้ใช้ผ่าน
+# HTTP อย่างเดียว ส่วน HTTPS เป็นฟีเจอร์เสียเงิน ยิง https ไปจึงได้ 403 (พิสูจน์ซ้ำจาก
+# เครื่อง Muse ในวันเดียวกัน: https ได้ 403, http ได้ผลปกติ) บทเรียน: บริการฟรีแต่ละเจ้า
+# มีเงื่อนไขซ่อนอยู่คนละแบบ อย่าผูก diagnostic ไว้กับแหล่งเดียว
+# รอบนี้จึงถาม 3 แหล่งเรียงตามลำดับจนกว่าจะได้คำตอบ: (1) Cloudflare trace (HTTPS ฟรี
+# ไม่ต้องมี key ตอบเป็น text บรรทัด ip=/loc=) (2) ip-api.com ผ่าน HTTP (3) ipapi.co
+# (HTTPS ฟรีแบบจำกัด) ได้คำตอบจากแหล่งไหนให้ log แหล่งนั้นแล้วหยุด — print ลง log
+# Render เท่านั้นเหมือนเดิม: ไม่แตะพฤติกรรมบอท ไม่เก็บอะไรลง state (IP ที่ได้คือ IP ร่วม
+# ของ Render ไม่ใช่ข้อมูลส่วนบุคคลของสมาชิกบ้าน) ถ้าล่มทุกแหล่งให้เงียบ ห้ามล้มสตาร์ต
+def _fetch_text(url, timeout=5):
+    req = urllib.request.Request(url, headers={'User-Agent': 'family-line-bot'})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode('utf-8', 'replace')
+
+
 def log_egress_ip_country():
+    # แหล่ง 1: Cloudflare trace — HTTPS ฟรี ไม่ต้องมี key ตอบ text บรรทัด ip= / loc=
     try:
-        req = urllib.request.Request(
-            'https://ip-api.com/json/?fields=status,countryCode,country,query',
-            headers={'User-Agent': 'family-line-bot'})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        if data.get('status') == 'success':
-            print(f"[r33-egress] IP={data.get('query')} country={data.get('countryCode')} ({data.get('country')})")
-        else:
-            print(f"[r33-egress] lookup failed: {data}")
+        text = _fetch_text('https://www.cloudflare.com/cdn-cgi/trace')
+        kv = dict(line.split('=', 1) for line in text.strip().splitlines() if '=' in line)
+        if kv.get('ip') and kv.get('loc'):
+            print(f"[r34-egress] source=cloudflare IP={kv['ip']} country={kv['loc']}")
+            return
+        print(f"[r34-egress] cloudflare trace ตอบไม่ครบ: {kv}")
     except Exception as e:
-        print(f"[r33-egress] lookup error (non-fatal): {e}")
+        print(f"[r34-egress] cloudflare trace error: {e}")
+    # แหล่ง 2: ip-api.com — ต้องเป็น HTTP เท่านั้น (ตัวฟรีกับ HTTPS = 403 บทเรียนรอบ 33)
+    try:
+        data = json.loads(_fetch_text(
+            'http://ip-api.com/json/?fields=status,countryCode,country,query'))
+        if data.get('status') == 'success':
+            print(f"[r34-egress] source=ip-api IP={data.get('query')} country={data.get('countryCode')} ({data.get('country')})")
+            return
+        print(f"[r34-egress] ip-api lookup failed: {data}")
+    except Exception as e:
+        print(f"[r34-egress] ip-api error: {e}")
+    # แหล่ง 3: ipapi.co — HTTPS ฟรีแบบจำกัดอัตรา เป็นแหล่งสุดท้าย
+    try:
+        data = json.loads(_fetch_text('https://ipapi.co/json/'))
+        if data.get('country_code'):
+            print(f"[r34-egress] source=ipapi IP={data.get('ip')} country={data.get('country_code')} ({data.get('country_name')})")
+            return
+        print(f"[r34-egress] ipapi lookup failed: {data}")
+    except Exception as e:
+        print(f"[r34-egress] lookup error (non-fatal): {e}")
 
 # เรียกครั้งเดียวตอนสตาร์ตใน thread แยก — Procfile ใช้ gunicorn (main:app) บล็อก
 # if __name__ == '__main__' ตอนท้ายไฟล์จึงไม่เคยรันบน Render ต้องเรียกตรงนี้เท่านั้น
