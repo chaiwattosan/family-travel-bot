@@ -1,5 +1,5 @@
 import os
-# BOT VERSION: 2026-12-14-r41 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
+# BOT VERSION: 2026-12-14-r42 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
 # (ประวัติรอบ 34: 2026-12-04-r34 — รอบ 34 (เรื่องเดียวจากเคสต่อเนื่อง 3–4 ธ.ค. 2569: ตัว diagnostic รอบ 33 ที่ให้บอทบันทึกประเทศ IP ขาออกตอนสตาร์ต deploy ขึ้นจริง 4 ธ.ค. 08:37 แต่ตัวมันเองเช็กไม่สำเร็จ — log ออก 'lookup error (non-fatal): HTTP Error 403' เพราะ ip-api.com ตัวฟรีใช้ผ่าน HTTPS ไม่ได้ (HTTPS เป็นฟีเจอร์เสียเงิน; พิสูจน์ซ้ำจากเครื่อง Muse: https=403, http=ปกติ) รอบนี้จึงถาม 3 แหล่งเรียงลำดับ Cloudflare trace (HTTPS) → ip-api ผ่าน HTTP → ipapi.co จนกว่าจะได้ประเทศ; ยังเป็น diagnostic อย่างเดียว ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 33: 2026-12-04-r33 — รอบ 33 (เรื่องเดียวจากเคสจริง 3 ธ.ค. 2569: Gemini ตอบ 'User location is not supported for the API use' ทุกเส้นทาง AI หลัง deploy r32 ทั้งที่ redeploy เปลี่ยน instance แล้วก็ยังแดงชุดเดิม — ปัญหาอยู่ระดับภูมิภาค/IP ขาออกร่วมของ Render หรือฝั่ง key ไม่ใช่ instance รายตัว; รอบนี้แค่บันทึกประเทศของ IP ขาออกตอนสตาร์ตลง log (thread แยก ไม่ขวาง boot ของ gunicorn) เพื่อตัดเชือกก่อนเลือกทางแก้ ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 32: 2026-12-03-r32 — รอบ 32 (เรื่องเดียวจากเคสจริงเช้า 2–3 ธ.ค. 2569: ทักทายเช้าไม่มีทั้งอากาศและฝุ่น 2 เช้าติด ทั้งที่รอบ 25/28 แยกชั้นฝุ่นไว้แล้ว — เช็ก log Render ยืนยันต้นเหตุซ้อนกัน 3 ชั้น: Open-Meteo ตอบ 429 จาก IP ร่วมของ Render free, wttr.in ล่ม 500 พร้อมกัน และ deploy r31 ล้างแคชอากาศในหน่วยความจำพอดี ส่วนชั้นที่ทำให้ฝุ่นหายตามไปด้วยคือโครงสร้าง fetch_city_weather เอง ที่เรียก fetch_pm25_line เฉพาะกิ่งที่อากาศสำเร็จ ทั้งที่ฝุ่นมีแหล่งของตัวเองที่ไม่ได้ล่มตาม; รอบนี้ (1) fetch_json_url retry พร้อม backoff เมื่อเจอ 429/5xx สูงสุด 3 ครั้ง (2) แคชอากาศเขียนลง bot_state คู่กับหน่วยความจำ — deploy/รีสตาร์ตแล้วแคชยังอยู่ ทุกแหล่งล่มให้เสิร์ฟแคชของวันนี้ พร้อมป้ายเวลาข้อมูลแทนตัดส่วนอากาศทิ้ง (3) ดึงบรรทัดฝุ่นอิสระจากผลอากาศเสมอ อากาศล่มสนิทไม่มีแคชก็ยังโชว์บรรทัดฝุ่นได้ — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-14-r41'
+BOT_VERSION = '2026-12-14-r42'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -4465,17 +4465,28 @@ def parse_announcement_items(text):
     if len(lines) < 3:
         return None
     items = []
+    header_lines = []
     for ln in lines:
         parsed = parse_announce_line(ln)
-        if parsed:
+        if parsed and parsed[2]:
             hh, mm, summary = parsed
-            if summary:
-                items.append({'hh': hh, 'mm': mm, 'summary': summary,
-                              'assignee': detect_announce_assignee(summary)})
+            items.append({'hh': hh, 'mm': mm, 'summary': summary,
+                          'assignee': detect_announce_assignee(summary),
+                          'header_assignees': []})
+        else:
+            # รอบ 42: บรรทัดที่ไม่ใช่รายการคือหัวข้อ (ยอมได้ 1 บรรทัดตาม
+            # ทริกเกอร์แคบเดิม) เก็บไว้หาชื่อเจ้าของแผนทั้งชุดข้างล่าง
+            header_lines.append(ln)
     # ทริกเกอร์แคบ: อย่างน้อย 3 รายการ และบรรทัดที่ไม่ใช่รายการมีได้ไม่เกิน 1
     # (หัวข้ออย่าง "แผนวันนี้") — ข้อความคุยหลายบรรทัดทั่วไปจะไม่โดนจับ
     if len(items) < 3 or len(lines) - len(items) > 1:
         return None
+    # รอบ 42: หัวข้อระบุชื่อคน (แผนงานอาหนุ่ยวันนี้) = คนนั้นเจ้าของแผน
+    # ทั้งชุด ผูกชื่อไว้กับทุกรายการให้ตัวเตือนยิงหาทั้งคนโพสต์และคนใน
+    # หัวข้อ ไม่มีชื่อในหัวข้อ = พฤติกรรม r41 เดิมทุกอย่าง
+    header_people = detect_announce_header_people(header_lines)
+    for it in items:
+        it['header_assignees'] = list(header_people)
     # เวลาในประกาศแผนวันเรียงขึ้นเสมอ — รายการที่เวลาถอยหลังและบวก 12 ชม.
     # แล้วเรียงต่อได้ ให้ตีความเป็นช่วงบ่าย (เช่น "2 โมง" หลังรายการเที่ยง)
     prev = -1
@@ -4516,22 +4527,52 @@ def detect_announce_assignee(summary):
     return None
 
 
+def detect_announce_header_people(header_lines):
+    # รอบ 42: ชื่อคนในหัวข้อประกาศ = เจ้าของแผนทั้งชุด ต่างจากชื่อกลาง
+    # รายการที่เป็นกรรม (ส่งอานุกไปทำงาน) หัวข้ออย่าง แผนงานอาหนุ่ยวันนี้
+    # ไม่มีโครงประโยคกรรม ชื่อที่ปรากฏจึงหมายถึงเจ้าของแผน จับบนข้อความ
+    # บีบสองฝั่งตามบทเรียนรอบ 38 และร่างทวนโชว์ชื่อให้เห็นก่อนยืนยันเสมอ
+    # เจ้าของโพสต์เห็นว่าตีความผิดก็พิมพ์ ไม่เอา ได้ ไม่ลงเงียบ
+    # ข้อยกเว้น: ชื่อเล่น หนึ่ง ของนายชนคำบอกจำนวน (แผนหนึ่งวัน) จึงไม่ใช้
+    # จับจากหัวข้อ ใช้ นาย/ชัยวัฒน์ แทน
+    sq = _squeeze_for_match(' '.join(header_lines or []))
+    if not sq:
+        return []
+    found = []
+    for canonical, names in ANNOUNCE_ASSIGNEE_NAMES:
+        positions = [sq.find(_squeeze_for_match(n)) for n in names if n != 'หนึ่ง']
+        positions = [pos for pos in positions if pos >= 0]
+        if positions:
+            found.append((min(positions), canonical))
+    return [canonical for _, canonical in sorted(found)]
+
+
+def _announce_person_uid(canonical):
+    # ชื่อหลัก -> userId: นายคือ ADMIN_USER_ID คนอื่นอ่าน env รายคนบน
+    # Render ยังไม่ตั้ง env = None (ผู้เรียกถอยไปเตือนคนโพสต์ ไม่เดาเอง)
+    if canonical == 'นาย':
+        return ADMIN_USER_ID
+    for env_name in ANNOUNCE_ASSIGNEE_ENV.get(canonical, ()):
+        uid = os.environ.get(env_name)
+        if uid:
+            return uid
+    return None
+
+
 def resolve_announce_targets(item, owner_id):
-    # รายชื่อผู้รับเตือนส่วนตัวของรายการ: คนโพสต์เสมอ + คนทำถ้าระบุได้และ
-    # รู้ userId (env รายคน / คนทำคือคนโพสต์เอง / นาย) ระบุไม่ได้หรือยังไม่
-    # ตั้ง env = เหลือคนโพสต์คนเดียวตาม default ที่นายเคาะ
+    # รายชื่อผู้รับเตือนส่วนตัวของรายการ: คนโพสต์เสมอ + คนในหัวข้อประกาศ
+    # (รอบ 42 เจ้าของแผนทั้งชุด) + คนทำต้นรายการ (รอบ 41) เฉพาะคนที่รู้
+    # userId ไม่ระบุชื่อเลย/ยังไม่ตั้ง env = เหลือคนโพสต์คนเดียวตาม default
+    # ที่นายเคาะ ผู้รับซ้ำตัดเหลือครั้งเดียว (อาหนุ่ยโพสต์แผนของตัวเอง หรือ
+    # ชื่อในหัวข้อซ้ำชื่อต้นรายการ) โควตา push นับรายคนรับจึงไม่เปลือง
     targets = [owner_id]
-    assignee = item.get('assignee')
-    uid = None
-    if assignee == 'นาย':
-        uid = ADMIN_USER_ID
-    elif assignee in ANNOUNCE_ASSIGNEE_ENV:
-        for env_name in ANNOUNCE_ASSIGNEE_ENV[assignee]:
-            uid = os.environ.get(env_name)
-            if uid:
-                break
-    if uid and uid not in targets:
-        targets.append(uid)
+    names = list(item.get('header_assignees') or [])
+    if item.get('assignee') and item['assignee'] not in names:
+        names.append(item['assignee'])
+    for canonical in names:
+        uid = _announce_person_uid(canonical)
+        if uid and uid not in targets:
+            targets.append(uid)
     return targets
 
 
@@ -4552,7 +4593,13 @@ def announcement_existing_match(item, day_events):
 def format_announcement_draft(items, dup_items, past_items, sender_name):
     lines = [f"📋 **เห็นประกาศตารางของ{sender_name}ครับ ทวนให้แบบนี้**"]
     for it in items:
-        who = f" (คนทำ: {it['assignee']} — เตือนส่วนตัว)" if it.get('assignee') else " (เตือนคนประกาศ)"
+        # รอบ 42: โชว์ทั้งคนในหัวข้อและคนทำต้นรายการ เจ้าของโพสต์ตรวจได้
+        # ก่อนยืนยันว่าใครจะโดนเตือนบ้าง ไม่มีการเตือนใครเงียบ ๆ
+        names = list(it.get('header_assignees') or [])
+        if it.get('assignee') and it['assignee'] not in names:
+            names.append(it['assignee'])
+        who = (f" (คนทำ: {'+'.join(names)} — เตือนส่วนตัวคนประกาศ+คนทำ)"
+               if names else " (เตือนคนประกาศ)")
         lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']}{who}")
     for it in dup_items:
         lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']} (มีในปฏิทินแล้ว ไม่ลงซ้ำ)")
@@ -4599,9 +4646,9 @@ def _post_announcement_draft(group_id):
         text = "📋 รายการประกาศตารางมีในปฏิทินแล้วหรือผ่านเวลาไปแล้วทั้งหมดครับ ไม่ลงซ้ำให้ครับ"
     try:
         line_bot_api.reply_message(token, TextSendMessage(text=text))
-        print(f"[r41-announce] draft posted group={group_id} fresh={len(fresh)} dup={len(dup_items)} past={len(past_items)}")
+        print(f"[r42-announce] draft posted group={group_id} fresh={len(fresh)} dup={len(dup_items)} past={len(past_items)}")
     except Exception as e:
-        print(f"[r41-announce] draft reply failed (token expired?): {e} — dropped silently")
+        print(f"[r42-announce] draft reply failed (token expired?): {e} — dropped silently")
         with ANNOUNCE_LOCK:
             PENDING_ANNOUNCE.pop(group_id, None)
 
@@ -4662,14 +4709,14 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
                 created.append(it)
             else:
                 skipped.append(it)
-        mode_text = ("เตือนส่วนตัวคนประกาศ+คนทำก่อน 30 นาที" if mode == 'personal'
+        mode_text = ("เตือนส่วนตัวคนประกาศ+คนในหัวข้อ/คนทำก่อน 30 นาที" if mode == 'personal'
                      else "เตือนในกลุ่ม + คนทำส่วนตัวก่อน 30 นาที")
         lines = [f"📅 **ลงปฏิทินครอบครัวแล้ว {len(created)} รายการครับ** ({mode_text})"]
         for it in created:
             lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']}")
         for it in skipped:
             lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']} (ข้าม — มีอยู่แล้ว/ลงไม่สำเร็จ)")
-        print(f"[r41-announce] confirmed mode={mode} created={len(created)} skipped={len(skipped)}")
+        print(f"[r42-announce] confirmed mode={mode} created={len(created)} skipped={len(skipped)}")
         line_bot_api.reply_message(event.reply_token, TextSendMessage(text="\n".join(lines)))
         return True
 
@@ -4681,7 +4728,17 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
             for it in items:
                 if (it['hh'], it['mm'], it['summary']) not in have:
                     pend['items'].append(it)
-        print(f"[r41-announce] merged +{len(items)} items group={group_id}")
+            # รอบ 42: แผนชุดเดียวอาจแยกส่งสองข้อความ หัวข้ออยู่ข้อความแรก
+            # รายการชุดหลังไม่มีหัวข้อ — รวมชื่อเจ้าของแผนจากทุกข้อความแล้ว
+            # ผูกให้ทุกรายการในร่างเดียวกัน ไม่งั้นชุดหลังเตือนคนโพสต์อย่างเดียว
+            merged_people = []
+            for it in pend['items']:
+                for n in it.get('header_assignees') or []:
+                    if n not in merged_people:
+                        merged_people.append(n)
+            for it in pend['items']:
+                it['header_assignees'] = list(merged_people)
+        print(f"[r42-announce] merged +{len(items)} items group={group_id}")
         return True
 
     if not items or pend:
@@ -4695,7 +4752,7 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
             'sender_name': get_user_display_name(user_id, group_id),
             'expires': now + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES),
         }
-    print(f"[r41-announce] collect started group={group_id} items={len(items)} merge={merge_seconds}s")
+    print(f"[r42-announce] collect started group={group_id} items={len(items)} merge={merge_seconds}s")
     if merge_seconds and merge_seconds > 0:
         threading.Timer(merge_seconds, _post_announcement_draft, args=(group_id,)).start()
     else:
