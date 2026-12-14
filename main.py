@@ -1,5 +1,5 @@
 import os
-# BOT VERSION: 2026-12-07-r40 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
+# BOT VERSION: 2026-12-14-r41 — รอบ 35 (เรื่องเดียวจากเคสจริง 4 ธ.ค. 2569 09:54 น.: นายถามในกลุ่มว่า "มีนัดอากงวันไหนบ้าง" บอทที่เพิ่งย้ายไป service US และเส้นทาง AI เพิ่งกลับมาใช้ได้ ตอบเรียบเรียงว่า "นัดของอากง (นายธงไท)" แล้วยกนัด รพ. ของอานุกทั้งหมด (8 ธ.ค. คลินิกประสาท/อาชีวเวชกรรม, 9 ธ.ค. เคมีบำบัด, 15 ธ.ค. MRI Brain) ไปเป็นของอากง — ธงไทคือชื่อจริงของอานุก ส่วนอากงชื่อจริงคือเทียนชัย ต้นเหตุคือทาง QA ปกติส่งรายการอีเวนต์รวมทั้งบ้านให้ Gemini คัดแยกตามคนเอง รอบนี้ (1) ถ้าคำถามระบุตัวบุคคลคนเดียว โค้ดกรองอีเวนต์ด้วยชุดชื่อจับคู่ของรอบ 30 ก่อนส่ง AI เหลือเฉพาะของคนนั้น ไม่มีเลยตอบไม่พบจากโค้ด ห้ามหยิบของคนอื่นแทน (2) ล็อกตัวตนใน prompt: อากง=เทียนชัย ตั้งทอง, อานุก=ธงไท ตั้งทอง, อาหนุ่ย=ชัยพร ตั้งทอง + ห้ามย้ายนัดข้ามคน + ห้ามเดาชื่อจริงในวงเล็บเอง — คำถามไม่ระบุคนพฤติกรรมเดิมไม่เปลี่ยน)
 # (ประวัติรอบ 34: 2026-12-04-r34 — รอบ 34 (เรื่องเดียวจากเคสต่อเนื่อง 3–4 ธ.ค. 2569: ตัว diagnostic รอบ 33 ที่ให้บอทบันทึกประเทศ IP ขาออกตอนสตาร์ต deploy ขึ้นจริง 4 ธ.ค. 08:37 แต่ตัวมันเองเช็กไม่สำเร็จ — log ออก 'lookup error (non-fatal): HTTP Error 403' เพราะ ip-api.com ตัวฟรีใช้ผ่าน HTTPS ไม่ได้ (HTTPS เป็นฟีเจอร์เสียเงิน; พิสูจน์ซ้ำจากเครื่อง Muse: https=403, http=ปกติ) รอบนี้จึงถาม 3 แหล่งเรียงลำดับ Cloudflare trace (HTTPS) → ip-api ผ่าน HTTP → ipapi.co จนกว่าจะได้ประเทศ; ยังเป็น diagnostic อย่างเดียว ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 33: 2026-12-04-r33 — รอบ 33 (เรื่องเดียวจากเคสจริง 3 ธ.ค. 2569: Gemini ตอบ 'User location is not supported for the API use' ทุกเส้นทาง AI หลัง deploy r32 ทั้งที่ redeploy เปลี่ยน instance แล้วก็ยังแดงชุดเดิม — ปัญหาอยู่ระดับภูมิภาค/IP ขาออกร่วมของ Render หรือฝั่ง key ไม่ใช่ instance รายตัว; รอบนี้แค่บันทึกประเทศของ IP ขาออกตอนสตาร์ตลง log (thread แยก ไม่ขวาง boot ของ gunicorn) เพื่อตัดเชือกก่อนเลือกทางแก้ ไม่แตะพฤติกรรมบอท — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
 # (ประวัติรอบ 32: 2026-12-03-r32 — รอบ 32 (เรื่องเดียวจากเคสจริงเช้า 2–3 ธ.ค. 2569: ทักทายเช้าไม่มีทั้งอากาศและฝุ่น 2 เช้าติด ทั้งที่รอบ 25/28 แยกชั้นฝุ่นไว้แล้ว — เช็ก log Render ยืนยันต้นเหตุซ้อนกัน 3 ชั้น: Open-Meteo ตอบ 429 จาก IP ร่วมของ Render free, wttr.in ล่ม 500 พร้อมกัน และ deploy r31 ล้างแคชอากาศในหน่วยความจำพอดี ส่วนชั้นที่ทำให้ฝุ่นหายตามไปด้วยคือโครงสร้าง fetch_city_weather เอง ที่เรียก fetch_pm25_line เฉพาะกิ่งที่อากาศสำเร็จ ทั้งที่ฝุ่นมีแหล่งของตัวเองที่ไม่ได้ล่มตาม; รอบนี้ (1) fetch_json_url retry พร้อม backoff เมื่อเจอ 429/5xx สูงสุด 3 ครั้ง (2) แคชอากาศเขียนลง bot_state คู่กับหน่วยความจำ — deploy/รีสตาร์ตแล้วแคชยังอยู่ ทุกแหล่งล่มให้เสิร์ฟแคชของวันนี้ พร้อมป้ายเวลาข้อมูลแทนตัดส่วนอากาศทิ้ง (3) ดึงบรรทัดฝุ่นอิสระจากผลอากาศเสมอ อากาศล่มสนิทไม่มีแคชก็ยังโชว์บรรทัดฝุ่นได้ — คิวเดิมข้อ 2/4 ยังค้างไปรอบถัดไป))
@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-07-r40'
+BOT_VERSION = '2026-12-14-r41'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -1614,7 +1614,7 @@ def parse_calendar_intent(text):
             time.sleep(gemini_retry_delay(attempt, e))
     return None
 
-def add_to_calendar(summary, start_time_str, reminder_minutes_list=None, recurrence=None, recurrence_days=None):
+def add_to_calendar(summary, start_time_str, reminder_minutes_list=None, recurrence=None, recurrence_days=None, description_extra=None):
     try:
         service = get_calendar_service()
         tz = pytz.timezone('Asia/Bangkok')
@@ -1630,7 +1630,11 @@ def add_to_calendar(summary, start_time_str, reminder_minutes_list=None, recurre
 
         event = {
             'summary': summary,
-            'description': remind_marker([int(m) for m in reminder_minutes_list[:5]]),
+            # รอบ 41: description_extra คือแท็กของโฟลว์ประกาศตาราง
+            # ([announce-personal:<userId>] / [announce-group]) วางก่อนเครื่องหมาย
+            # [remind:...] ให้ตัวเตือนอ่านปลายทางจาก description ได้เหมือนนัดส่วนตัว
+            'description': ((description_extra + '\n') if description_extra else '')
+                           + remind_marker([int(m) for m in reminder_minutes_list[:5]]),
             'start': {'dateTime': start_dt.isoformat(), 'timeZone': 'Asia/Bangkok'},
             'end': {'dateTime': end_dt.isoformat(), 'timeZone': 'Asia/Bangkok'},
             'reminders': {
@@ -1944,9 +1948,27 @@ def personal_reminder_target(summary, description):
         return ADMIN_USER_ID
     return None
 
+def announce_personal_targets(description):
+    # รอบ 41: แท็ก [announce-personal:<userId>[,<userId>...]] ใน description
+    # คือรายชื่อผู้รับเตือนส่วนตัวของรายการประกาศตาราง — คนโพสต์ และคนทำ
+    # รายการนั้น (นายสั่ง 14 ธ.ค. ให้เตือนคนทำส่วนตัวด้วย เช่น อาหนุ่ยซื้อข้าว
+    # เตือนอาหนุ่ย) ตัวเตือนยิง push ตรงหาทุกคนในแท็กก่อน 30 นาที แบบเดียว
+    # กับเปิดไฟของอากง (รอบ 19) เสียโควตาคนละ 1 ไม่รบกวนกลุ่ม
+    m = re.search(r'\[announce-personal:([A-Za-z0-9,]+)\]', description or '')
+    if not m:
+        return []
+    return [u for u in m.group(1).split(',') if u]
+
+def announce_personal_target(description):
+    targets = announce_personal_targets(description)
+    return targets[0] if targets else None
+
 def any_direct_target(summary, description):
-    # ปลายทางยิงตรงรวมทุกเส้นทาง (ส่วนตัวของนายมาก่อน แล้วค่อยเส้นทางเฉพาะเรื่องรอบ 19)
-    return personal_reminder_target(summary, description) or direct_reminder_target(summary)
+    # ปลายทางยิงตรงรวมทุกเส้นทาง (ส่วนตัวของนายมาก่อน แล้วค่อยประกาศตารางรอบ 41
+    # แล้วค่อยเส้นทางเฉพาะเรื่องรอบ 19)
+    return (personal_reminder_target(summary, description)
+            or announce_personal_target(description)
+            or direct_reminder_target(summary))
 
 # ===== รอบ 26 ข้อ 1: สถานะ "ยิงเตือนนี้ไปแล้ว" เก็บลง bot_state ให้รอดข้ามรีสตาร์ต/deploy =====
 # เคสจริง 11 พ.ย. 2569: deploy r25 ตอน 11:08 น. ทับหน้าต่างตามเก็บ (catch-up 12 ชม.) ของ
@@ -2101,7 +2123,11 @@ def background_calendar_reminder_worker():
                         # วันพระจริง ยิ่งตอกย้ำความสับสนว่าวันไหนต้องซื้อ วันไหนคือวันพระ
                         # tradeoff ที่นายรับทราบตอนเคาะแบบ: ถ้าเช้าวันก่อนวันพระไม่มีใครทักในกลุ่มเลย
                         # บรรทัดเตรียมดอกไม้จะไม่โผล่ — บ้านนี้ทักเช้ากันทุกวัน นายเลยเลือกเก็บโควตาไว้
-                        if 'วันพระ' in summary or 'น้ำดื่มมาส่ง' in summary:
+                        # รอบ 41: รายการจากประกาศตารางที่เจ้าของโพสต์ยืนยันพร้อมเลือก
+                        # ช่องเตือนไว้เอง (แท็ก announce-*) ไม่โดนกฎตัด push รอบ 17
+                        # แม้ชื่อจะชนคำว่าน้ำดื่มมาส่ง — เขาเลือกให้เตือนโดยตรง
+                        if (('วันพระ' in summary or 'น้ำดื่มมาส่ง' in summary)
+                                and '[announce-' not in (event.get('description', '') or '')):
                             mark_notified(key)
                             continue
                         alert_text = (
@@ -2129,6 +2155,7 @@ def background_calendar_reminder_worker():
                         # ผ่านบล็อกเตือนล่วงหน้า 1 วันด้านล่าง — ไม่ใช่บล็อก 30 นาทีนี้)
                         if (FAMILY_GROUP_ID and greeted_today and start_dt.date() == now.date()
                                 and not personal_reminder_target(summary, event.get('description', ''))
+                                and not announce_personal_target(event.get('description', ''))
                                 and (reminder_skippable_by_greeting(event, minutes, offsets)
                                      or reminder_hospital_30_skippable_by_greeting(event, minutes, offsets))
                                 and event['id'] in listed_ids):
@@ -2213,16 +2240,22 @@ def background_calendar_reminder_worker():
                         # personal_reminder_target) — log แยกป้าย (personal) ไว้ให้นายตรวจย้อนหลังได้
                         direct_target = any_direct_target(summary, event.get('description', ''))
                         is_personal = bool(personal_reminder_target(summary, event.get('description', '')))
+                        # รอบ 41: รายการประกาศตารางอาจมีผู้รับเตือนส่วนตัวหลายคน
+                        # (คนโพสต์ + คนทำ) และถ้าเจ้าของเลือกโหมดกลุ่ม แท็ก
+                        # [announce-group] สั่งให้ยิงกลุ่มด้วย ไม่ใช่แทนกัน
+                        announce_targets = announce_personal_targets(event.get('description', ''))
+                        direct_targets = announce_targets or ([direct_target] if direct_target else [])
+                        want_group = '[announce-group]' in (event.get('description', '') or '')
                         sent_direct = False
                         group_push_ok = False
-                        if direct_target:
+                        for _dt in direct_targets:
                             try:
-                                line_bot_api.push_message(direct_target, TextSendMessage(text=alert_text))
+                                line_bot_api.push_message(_dt, TextSendMessage(text=alert_text))
                                 sent_direct = True
                                 print(f"Reminder push sent DIRECT{' (personal)' if is_personal else ''} (counts as 1) for {key}")
                             except Exception as e:
                                 print(f"Reminder direct push failed for {key}: {e} - falling back to group")
-                        if not sent_direct and group_target:
+                        if (want_group or not sent_direct) and group_target:
                             try:
                                 line_bot_api.push_message(group_target, TextSendMessage(text=alert_text))
                                 group_push_ok = True
@@ -4338,6 +4371,338 @@ def handle_plan_flow(event, msg_text):
         return True
     return False
 
+
+# ===== รอบ 41: ประกาศตารางหลายรายการในข้อความเดียว (คิวข้อ 2 ตั้งแต่ 15 พ.ย.) =====
+# เคสจริงเช้า 14 ธ.ค. 2569: อาหนุ่ยโพสต์แผนวัน 4 รายการในข้อความเดียว
+# (- 10 โมงช่างหน้าต่างมา / - เที่ยง น้ำกินมาส่ง / - บ่ายสองซื้อข้าว... /
+# - บ่ายสามครึ่งส่งอานุกไปทำงาน) บอทเงียบเพราะตัวแยกนัดเดิมจับนัดเดี่ยว
+# นายเคาะ: บอททวนรายการให้เจ้าของโพสต์ยืนยันก่อนลงปฏิทิน reply-only
+# รอรวมข้อความต่อเนื่อง 15-20 วิ (reply token อายุ ~30 วิ เกินนั้นทวนไม่ได้)
+# ยืนยันโดยเจ้าของโพสต์เท่านั้น ไม่ยืนยัน = ทิ้งเงียบ ห้ามลงเองเด็ดขาด
+# กันรายการซ้ำที่มีในปฏิทินแล้ว และตอนยืนยันให้เลือกช่องเตือน: ส่วนตัว
+# (push หาคนแจ้งก่อน 30 นาที แบบเปิดไฟอากง รอบ 19) หรือกลุ่ม — พิมพ์
+# "ตกลง" เฉย ๆ ไม่เลือก = default เตือนส่วนตัวคนแจ้ง (นายเคาะ 14 ธ.ค.
+# โควตา push เหลือเยอะ เตือนส่วนตัวไม่รบกวนใคร ลองใช้ก่อน feedback ค่อยปรับ)
+# การแยกเวลาใช้กฎ deterministic ล้วน ไม่ผ่าน AI: รูปแบบเวลาในประกาศตาราง
+# ครอบครัวเป็นแบบแผนเดิม ๆ (X โมง/เที่ยง/บ่ายX/บ่ายXครึ่ง/HH:MM/X ทุ่ม/ตี X)
+# เดาไม่ได้ = ไม่จับรายการนั้น ทริกเกอร์แคบ: ต้องมีรายการมีเวลาอย่างน้อย 3
+# รายการในข้อความเดียว และเกือบทุกบรรทัดต้องเป็นรายการมีเวลา (ยอมหัวข้อ 1 บรรทัด)
+ANNOUNCE_MERGE_SECONDS = 15
+ANNOUNCE_CONFIRM_MINUTES = 10
+PENDING_ANNOUNCE = {}
+ANNOUNCE_LOCK = threading.Lock()
+_THAI_NUM = {'หนึ่ง': 1, 'สอง': 2, 'สาม': 3, 'สี่': 4, 'ห้า': 5, 'หก': 6,
+             'เจ็ด': 7, 'แปด': 8, 'เก้า': 9, 'สิบ': 10, 'สิบเอ็ด': 11, 'สิบสอง': 12}
+_NUM = r'(\d{1,2}|สิบเอ็ด|สิบสอง|สิบ|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า)'
+
+
+def clean_line_text_preserve_lines(text):
+    # รอบ 41: ล้างอักขระล่องหนหมวด Cf + NBSP แบบเดียวกับ split_bot_mention
+    # (บทเรียนรอบ 37/38 ข้อความ LINE มีอักขระประกอบแทรกกลางคำ) แต่คงบรรทัด
+    # ไว้ — split_bot_mention บีบช่องว่างรวมบรรทัดทิ้ง ประกาศหลายบรรทัดจึงต้อง
+    # อ่านจากข้อความดิบที่ผ่านการล้างชุดนี้แทน ไม่งั้นรายการแยกไม่ออกเลย
+    t = (text or '').replace(' ', ' ')
+    return ''.join(c for c in t if unicodedata.category(c) != 'Cf')
+
+
+def _num_value(s):
+    return int(s) if s.isdigit() else _THAI_NUM.get(s)
+
+
+def parse_announce_line(line):
+    # แยก 1 บรรทัดประกาศ -> (ชม., นาที, ชื่อรายการ) หรือ None ถ้าไม่มีเวลา
+    s = re.sub(r'^(?:[\-\*•·]\s*|\d+[\.\)]\s+)', '', (line or '').strip()).strip()
+    if not s:
+        return None
+    half = 'ครึ่ง' in s
+    # HH:MM / HH.MM น.
+    m = re.match(r'^(\d{1,2})[:.](\d{2})\s*(?:น\.?)?\s*(.+)$', s)
+    if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
+        return int(m.group(1)), int(m.group(2)), m.group(3).strip()
+    # เที่ยง / เที่ยงครึ่ง
+    m = re.match(r'^เที่ยง(ครึ่ง)?\s*(.+)$', s)
+    if m:
+        return 12, 30 if m.group(1) else 0, m.group(2).strip()
+    # บ่ายโมง / บ่ายสอง / บ่ายสามครึ่ง / บ่าย 2 โมงครึ่ง
+    m = re.match(r'^บ่าย\s*(?:โมง|' + _NUM + r'\s*(?:โมง)?)(ครึ่ง)?\s*(.+)$', s)
+    if m:
+        n = _num_value(m.group(1)) if m.group(1) else 1
+        if n and 1 <= n <= 6:
+            return 12 + n, 30 if m.group(2) else 0, m.group(3).strip()
+        return None
+    # X ทุ่ม (หนึ่งทุ่ม=19 ... ห้าทุ่ม=23)
+    m = re.match(r'^' + _NUM + r'\s*ทุ่ม(ครึ่ง)?\s*(.+)$', s)
+    if m:
+        n = _num_value(m.group(1))
+        if n and 1 <= n <= 5:
+            return 18 + n, 30 if m.group(2) else 0, m.group(3).strip()
+        return None
+    # ตี X (ตีห้า=05:00)
+    m = re.match(r'^ตี\s*' + _NUM + r'(ครึ่ง)?\s*(.+)$', s)
+    if m:
+        n = _num_value(m.group(1))
+        if n and 1 <= n <= 5:
+            return n, 30 if m.group(2) else 0, m.group(3).strip()
+        return None
+    # X โมงเช้า / X โมงเย็น / X โมงครึ่ง / X โมง
+    m = re.match(r'^' + _NUM + r'\s*โมง(เช้า|เย็น)?(ครึ่ง)?\s*(.+)$', s)
+    if m:
+        n = _num_value(m.group(1))
+        if not n or n > 12:
+            return None
+        hh = n
+        if m.group(2) == 'เย็น' and n <= 6:
+            hh = 12 + n
+        elif not m.group(2) and n <= 5:
+            hh = 12 + n  # "สองโมง" ในประกาศแผนวัน = บ่ายสองเป็นหลัก
+        return hh, 30 if m.group(3) else 0, m.group(4).strip()
+    return None
+
+
+def parse_announcement_items(text):
+    # คืน list รายการ [{hh, mm, summary}] ถ้าเข้าข่ายประกาศตาราง ไม่งั้น None
+    lines = [ln.strip() for ln in clean_line_text_preserve_lines(text).splitlines() if ln.strip()]
+    if len(lines) < 3:
+        return None
+    items = []
+    for ln in lines:
+        parsed = parse_announce_line(ln)
+        if parsed:
+            hh, mm, summary = parsed
+            if summary:
+                items.append({'hh': hh, 'mm': mm, 'summary': summary,
+                              'assignee': detect_announce_assignee(summary)})
+    # ทริกเกอร์แคบ: อย่างน้อย 3 รายการ และบรรทัดที่ไม่ใช่รายการมีได้ไม่เกิน 1
+    # (หัวข้ออย่าง "แผนวันนี้") — ข้อความคุยหลายบรรทัดทั่วไปจะไม่โดนจับ
+    if len(items) < 3 or len(lines) - len(items) > 1:
+        return None
+    # เวลาในประกาศแผนวันเรียงขึ้นเสมอ — รายการที่เวลาถอยหลังและบวก 12 ชม.
+    # แล้วเรียงต่อได้ ให้ตีความเป็นช่วงบ่าย (เช่น "2 โมง" หลังรายการเที่ยง)
+    prev = -1
+    for it in items:
+        t = it['hh'] * 60 + it['mm']
+        if t < prev and it['hh'] + 12 <= 23:
+            it['hh'] += 12
+            t += 12 * 60
+        prev = max(prev, t)
+    return items
+
+
+# รอบ 41 ส่วนเสริม: ชื่อคนทำต้นรายการ -> env userId รายคนบน Render
+# อากง fallback env เปิดไฟเดิม นายคือ ADMIN_USER_ID อยู่แล้ว คนอื่นยังไม่ตั้ง
+# env = เตือนคนโพสต์แทน (resolve_announce_targets) ไม่เดา userId เองเด็ดขาด
+ANNOUNCE_ASSIGNEE_ENV = {
+    'อากง': ('ANNOUNCE_USER_ID_AKONG', 'LIGHT_REMINDER_USER_ID'),
+    'อานุก': ('ANNOUNCE_USER_ID_ANUK',),
+    'อาหนุ่ย': ('ANNOUNCE_USER_ID_NUI',),
+}
+ANNOUNCE_ASSIGNEE_NAMES = [
+    ('อาหนุ่ย', ['อาหนุ่ย', 'หนุ่ย', 'ชัยพร']),
+    ('อานุก', ['อานุก', 'ธงไท', 'ช่างนุก']),
+    ('อากง', ['อากง', 'เชฟเทียน', 'เทียนชัย']),
+    ('นาย', ['นาย', 'หนึ่ง', 'ชัยวัฒน์']),
+]
+
+
+def detect_announce_assignee(summary):
+    # คนทำ = ชื่อคนอยู่ต้นรายการเท่านั้น (อาหนุ่ยซื้อข้าว) ชื่อกลางประโยคเป็น
+    # กรรมไม่ใช่คนทำ (ส่งอานุกไปทำงาน คนทำคือคนโพสต์) จับบนข้อความบีบ
+    # สองฝั่งตามบทเรียนรอบ 38 กันอักขระล่องหนแทรกกลางชื่อ
+    sq = _squeeze_for_match(summary or '')
+    for canonical, names in ANNOUNCE_ASSIGNEE_NAMES:
+        for n in names:
+            if sq.startswith(_squeeze_for_match(n)):
+                return canonical
+    return None
+
+
+def resolve_announce_targets(item, owner_id):
+    # รายชื่อผู้รับเตือนส่วนตัวของรายการ: คนโพสต์เสมอ + คนทำถ้าระบุได้และ
+    # รู้ userId (env รายคน / คนทำคือคนโพสต์เอง / นาย) ระบุไม่ได้หรือยังไม่
+    # ตั้ง env = เหลือคนโพสต์คนเดียวตาม default ที่นายเคาะ
+    targets = [owner_id]
+    assignee = item.get('assignee')
+    uid = None
+    if assignee == 'นาย':
+        uid = ADMIN_USER_ID
+    elif assignee in ANNOUNCE_ASSIGNEE_ENV:
+        for env_name in ANNOUNCE_ASSIGNEE_ENV[assignee]:
+            uid = os.environ.get(env_name)
+            if uid:
+                break
+    if uid and uid not in targets:
+        targets.append(uid)
+    return targets
+
+
+def announcement_existing_match(item, day_events):
+    # รายการนี้มีในปฏิทินแล้วไหม: เวลาเริ่มตรงกัน + ชื่อซ้อนกัน (บีบสองฝั่ง
+    # ตามบทเรียนรอบ 38) — กันลงซ้ำทั้งตอนทวนร่างและตอนยืนยันสร้างจริง
+    sq = _squeeze_for_match(item['summary'])
+    for e in day_events or []:
+        st = e.get('start_dt')
+        if not st or st.hour != item['hh'] or st.minute != item['mm']:
+            continue
+        esq = _squeeze_for_match(e.get('summary', ''))
+        if sq and esq and (sq in esq or esq in sq):
+            return e
+    return None
+
+
+def format_announcement_draft(items, dup_items, past_items, sender_name):
+    lines = [f"📋 **เห็นประกาศตารางของ{sender_name}ครับ ทวนให้แบบนี้**"]
+    for it in items:
+        who = f" (คนทำ: {it['assignee']} — เตือนส่วนตัว)" if it.get('assignee') else " (เตือนคนประกาศ)"
+        lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']}{who}")
+    for it in dup_items:
+        lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']} (มีในปฏิทินแล้ว ไม่ลงซ้ำ)")
+    for it in past_items:
+        lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']} (ผ่านเวลาไปแล้ว ไม่ลง)")
+    lines.append('👉 เจ้าของประกาศพิมพ์ "ส่วนตัว" = ลงปฏิทิน + เตือนส่วนตัวก่อน 30 นาที')
+    lines.append('พิมพ์ "กลุ่ม" = ลงปฏิทิน + เตือนในกลุ่ม / พิมพ์ "ตกลง" = ส่วนตัว (ค่าเริ่มต้น)')
+    lines.append('พิมพ์ "ไม่เอา" ถ้าไม่ลง — ไม่ตอบภายใน 10 นาที บอททิ้งร่างเงียบ ๆ ครับ')
+    return "\n".join(lines)
+
+
+def _post_announcement_draft(group_id):
+    # ครบช่วงรอรวม 15 วิ: ทวนร่างด้วย reply token ของข้อความแรก (reply-only
+    # ห้าม push แทนถ้า token หมดอายุ — ทิ้งเงียบตามกติกาคิวข้อ 2)
+    with ANNOUNCE_LOCK:
+        pend = PENDING_ANNOUNCE.get(group_id)
+        if not pend or pend.get('stage') != 'collect':
+            return
+        pend['stage'] = 'confirm'
+        pend['expires'] = datetime.now(pytz.timezone('Asia/Bangkok')) + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES)
+        items = list(pend['items'])
+        token = pend['reply_token']
+        sender_name = pend.get('sender_name') or 'ผู้ประกาศ'
+    tz = pytz.timezone('Asia/Bangkok')
+    now = datetime.now(tz)
+    day_events = fetch_events_on_day(now.date())
+    fresh, dup_items, past_items = [], [], []
+    for it in items:
+        if announcement_existing_match(it, day_events):
+            dup_items.append(it)
+        elif (it['hh'] * 60 + it['mm']) <= (now.hour * 60 + now.minute):
+            past_items.append(it)
+        else:
+            fresh.append(it)
+    with ANNOUNCE_LOCK:
+        pend = PENDING_ANNOUNCE.get(group_id)
+        if not pend or pend.get('stage') != 'confirm':
+            return
+        pend['items'] = fresh
+        if not fresh:
+            PENDING_ANNOUNCE.pop(group_id, None)
+    text = format_announcement_draft(fresh, dup_items, past_items, sender_name)
+    if not fresh:
+        text = "📋 รายการประกาศตารางมีในปฏิทินแล้วหรือผ่านเวลาไปแล้วทั้งหมดครับ ไม่ลงซ้ำให้ครับ"
+    try:
+        line_bot_api.reply_message(token, TextSendMessage(text=text))
+        print(f"[r41-announce] draft posted group={group_id} fresh={len(fresh)} dup={len(dup_items)} past={len(past_items)}")
+    except Exception as e:
+        print(f"[r41-announce] draft reply failed (token expired?): {e} — dropped silently")
+        with ANNOUNCE_LOCK:
+            PENDING_ANNOUNCE.pop(group_id, None)
+
+
+def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
+    # คืน True = ข้อความนี้เป็นของโฟลว์ประกาศตาราง (จบที่นี่) / False = ไหลต่อปกติ
+    source = event.source
+    group_id = getattr(source, 'group_id', None) or getattr(source, 'room_id', None)
+    if not group_id:
+        return False  # ประกาศตารางเป็นเรื่องในกลุ่มเท่านั้น
+    tz = pytz.timezone('Asia/Bangkok')
+    now = now or datetime.now(tz)
+    user_id = source.user_id
+    if merge_seconds is None:
+        merge_seconds = ANNOUNCE_MERGE_SECONDS
+
+    with ANNOUNCE_LOCK:
+        pend = PENDING_ANNOUNCE.get(group_id)
+        if pend and pend.get('stage') == 'confirm' and pend.get('expires') and now > pend['expires']:
+            PENDING_ANNOUNCE.pop(group_id, None)  # ไม่ยืนยัน = ทิ้งเงียบ
+            pend = None
+
+    # ชั้นยืนยัน: เจ้าของโพสต์เท่านั้น คนอื่นพิมพ์อะไรก็ไม่แตะร่าง
+    if pend and pend.get('stage') == 'confirm' and pend.get('owner') == user_id:
+        sq = _squeeze_for_match(raw_text or '')
+        mode = None
+        if is_reject_word(raw_text):
+            with ANNOUNCE_LOCK:
+                PENDING_ANNOUNCE.pop(group_id, None)
+            line_bot_api.reply_message(event.reply_token,
+                                       TextSendMessage(text="รับทราบครับ ไม่ลงรายการประกาศตารางลงปฏิทิน"))
+            return True
+        if _squeeze_for_match('ส่วนตัว') in sq:
+            mode = 'personal'
+        elif _squeeze_for_match('กลุ่ม') in sq:
+            mode = 'group'
+        elif is_confirm_word(raw_text):
+            mode = 'personal'  # ไม่เลือกช่องเตือน = default ส่วนตัวคนแจ้ง
+        if not mode:
+            return False  # ข้อความอื่นของเจ้าของระหว่างรอ — ร่างรอต่อ ไม่แย่งโฟลว์
+        with ANNOUNCE_LOCK:
+            items = list(pend['items'])
+            PENDING_ANNOUNCE.pop(group_id, None)
+        day_events = fetch_events_on_day(now.date())
+        created, skipped = [], []
+        for it in items:
+            if announcement_existing_match(it, day_events):
+                skipped.append(it)
+                continue
+            start_str = f"{now.strftime('%Y-%m-%d')}T{it['hh']:02d}:{it['mm']:02d}:00"
+            # โหมดส่วนตัว: เตือนคนโพสต์ + คนทำรายรายการ โหมดกลุ่ม: เตือนกลุ่ม
+            # + คนทำส่วนตัวเสมอ (นายสั่งให้เตือนคนทำด้วยทั้งสองโหมด)
+            targets = resolve_announce_targets(it, user_id)
+            tag = f"[announce-personal:{','.join(targets)}]"
+            if mode == 'group':
+                tag += " [announce-group]"
+            if add_to_calendar(it['summary'], start_str, [30], description_extra=tag):
+                created.append(it)
+            else:
+                skipped.append(it)
+        mode_text = ("เตือนส่วนตัวคนประกาศ+คนทำก่อน 30 นาที" if mode == 'personal'
+                     else "เตือนในกลุ่ม + คนทำส่วนตัวก่อน 30 นาที")
+        lines = [f"📅 **ลงปฏิทินครอบครัวแล้ว {len(created)} รายการครับ** ({mode_text})"]
+        for it in created:
+            lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']}")
+        for it in skipped:
+            lines.append(f"• {it['hh']:02d}:{it['mm']:02d} น. {it['summary']} (ข้าม — มีอยู่แล้ว/ลงไม่สำเร็จ)")
+        print(f"[r41-announce] confirmed mode={mode} created={len(created)} skipped={len(skipped)}")
+        line_bot_api.reply_message(event.reply_token, TextSendMessage(text="\n".join(lines)))
+        return True
+
+    # ชั้นรอรวม: เจ้าของเดิมส่งรายการเพิ่มภายใน 15 วิ ให้รวมเข้าร่างเดียวกัน
+    items = parse_announcement_items(raw_text)
+    if pend and pend.get('stage') == 'collect' and pend.get('owner') == user_id and items:
+        with ANNOUNCE_LOCK:
+            have = {(i['hh'], i['mm'], i['summary']) for i in pend['items']}
+            for it in items:
+                if (it['hh'], it['mm'], it['summary']) not in have:
+                    pend['items'].append(it)
+        print(f"[r41-announce] merged +{len(items)} items group={group_id}")
+        return True
+
+    if not items or pend:
+        return False
+    # ประกาศใหม่: เก็บร่าง + ตั้งเวลาทวนหลังรอรวม (reply token อายุ ~30 วิ
+    # รอ 15 วิยังเหลือเวลาให้ reply ทัน) — merge_seconds=0 คือทวนทันที (เทสต์)
+    with ANNOUNCE_LOCK:
+        PENDING_ANNOUNCE[group_id] = {
+            'stage': 'collect', 'owner': user_id, 'items': items,
+            'reply_token': event.reply_token,
+            'sender_name': get_user_display_name(user_id, group_id),
+            'expires': now + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES),
+        }
+    print(f"[r41-announce] collect started group={group_id} items={len(items)} merge={merge_seconds}s")
+    if merge_seconds and merge_seconds > 0:
+        threading.Timer(merge_seconds, _post_announcement_draft, args=(group_id,)).start()
+    else:
+        _post_announcement_draft(group_id)
+    return True
+
+
 # ===== โหมดสรุปเที่ยวบินจากรูปแผนเดินทาง (เพิ่ม 22 ต.ค. 2569) =====
 # แนวคิดเดียวกับโหมดสรุปนัด: AI ถอดข้อมูล เสนอร่าง คนในกลุ่มยืนยันก่อนลงปฏิทินเสมอ
 # ขั้นตอน: ใครส่งรูปตั๋ว/แผนเดินทางเข้ากลุ่มไว้ก่อน → พิมพ์ทริกเกอร์ "สรุปเที่ยวบิน"
@@ -5508,6 +5873,17 @@ def handle_text_message(event):
         if _r:
             line_bot_api.reply_message(event.reply_token, TextSendMessage(text=_r))
             return
+
+        # 0.46 (รอบ 41) ประกาศตารางหลายรายการ + คำยืนยันของเจ้าของโพสต์ — วางก่อน
+        # ประตู QA เพราะประกาศแผนวันมีคำว่าแผน/ตารางปนอยู่ อาจโดน QA แย่งไปตอบ
+        # เป็นรายการนัดแทน และคำยืนยันสั้น ๆ (ส่วนตัว/กลุ่ม/ตกลง) ต้องถูกตีความใน
+        # บริบทของร่างที่ค้างอยู่ก่อนโฟลว์อื่น — อ่านจากข้อความดิบที่คงบรรทัดไว้
+        # (msg_text ถูกบีบบรรทัดทิ้งใน split_bot_mention แล้ว แยกรายการไม่ได้)
+        try:
+            if handle_announcement_flow(event, clean_line_text_preserve_lines(event.message.text)):
+                return
+        except Exception as e:
+            print(f"Announcement flow error: {e}")
 
         # 0.5 ถาม-ตอบตารางนัด/วันพระ: ถ้าเป็นคำถามเรื่องตาราง ให้ตอบจากปฏิทินจริงก่อน
         # (ตอบแล้วข้ามโหมดสร้างนัด แต่ยังไหลไปบันทึก log + แจ้งแอดมินตามปกติ)
