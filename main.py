@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-15-r44'
+BOT_VERSION = '2026-12-15-r45'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -1614,12 +1614,15 @@ def parse_calendar_intent(text):
             time.sleep(gemini_retry_delay(attempt, e))
     return None
 
-def add_to_calendar(summary, start_time_str, reminder_minutes_list=None, recurrence=None, recurrence_days=None, description_extra=None):
+def add_to_calendar(summary, start_time_str, reminder_minutes_list=None, recurrence=None, recurrence_days=None, description_extra=None, end_time_str=None):
     try:
         service = get_calendar_service()
         tz = pytz.timezone('Asia/Bangkok')
         start_dt = tz.localize(datetime.strptime(start_time_str, '%Y-%m-%dT%H:%M:%S'))
-        end_dt = start_dt + timedelta(hours=1)
+        # รอบ 45: end_time_str ให้อีเวนต์ครอบหลายวันได้ (ประกาศนอนค้าง: เริ่มเช้าวันไป
+        # จบเที่ยงวันกลับ สรุปเช้าวันกลับยังเห็นอีเวนต์นี้อยู่) ไม่ส่งมา = 1 ชม. เดิม
+        end_dt = (tz.localize(datetime.strptime(end_time_str, '%Y-%m-%dT%H:%M:%S'))
+                  if end_time_str else start_dt + timedelta(hours=1))
 
         if not reminder_minutes_list:
             reminder_minutes_list = [30]
@@ -1954,7 +1957,11 @@ def announce_personal_targets(description):
     # รายการนั้น (นายสั่ง 14 ธ.ค. ให้เตือนคนทำส่วนตัวด้วย เช่น อาหนุ่ยซื้อข้าว
     # เตือนอาหนุ่ย) ตัวเตือนยิง push ตรงหาทุกคนในแท็กก่อน 30 นาที แบบเดียว
     # กับเปิดไฟของอากง (รอบ 19) เสียโควตาคนละ 1 ไม่รบกวนกลุ่ม
-    m = re.search(r'\[announce-personal:([A-Za-z0-9,]+)\]', description or '')
+    # รอบ 45: แท็ก [overnight-personal:<userId>] ของประกาศนอนค้างใช้เส้นทาง
+    # ยิงตรงเดียวกัน แต่แยกชื่อแท็กจาก announce-personal เพราะประกาศนอนค้าง
+    # ต้องโผล่ในสรุปเช้ากลุ่มด้วย (บ้านต้องรู้ว่าใครไม่อยู่) ต่างจากรายการ
+    # ส่วนตัวรอบ 44 ที่ตัดออกจากสรุปกลุ่ม — ดู is_announce_personal_only
+    m = re.search(r'\[(?:announce|overnight)-personal:([A-Za-z0-9_,]+)\]', description or '')
     if not m:
         return []
     return [u for u in m.group(1).split(',') if u]
@@ -1971,6 +1978,10 @@ def is_announce_personal_only(description):
     # announce-personal และไม่มี announce-group จึงต้องไม่โผล่ในสรุปกลุ่ม
     # (ทั้งหัวข้อวันนี้และพรุ่งนี้ต้องเตรียม) ส่วนโหมดกลุ่มยังโชว์ตามเดิม
     desc = description or ''
+    # รอบ 45: อีเวนต์นอนค้างมีแท็ก overnight-personal (push ส่วนตัวเช้าวันไป)
+    # แต่ไม่ใช่รายการส่วนตัวล้วน — สรุปเช้ากลุ่มต้องเล่าให้บ้านรู้ว่าใครไม่อยู่
+    if '[overnight-trip:' in desc:
+        return False
     return '[announce-personal:' in desc and '[announce-group]' not in desc
 
 def reminder_window_minutes(minutes, grace, description):
@@ -2739,6 +2750,60 @@ def is_weather_question(text):
         return False
     return len(t) <= 10 or any(c in t for c in WEATHER_QUESTION_CUES)
 
+def overnight_trip_info(description):
+    # รอบ 45: อ่านแท็ก [overnight-trip:person=..;kind=..;depart=..;return=..;
+    # nights=..;rpart=..] ที่โฟลว์ประกาศนอนค้างฝังไว้ใน description คืน dict
+    # หรือ None ถ้าไม่ใช่อีเวนต์นอนค้าง — สรุปเช้าใช้ตัดสินบรรทัดของแต่ละวัน
+    m = re.search(r'\[overnight-trip:([^\]]+)\]', description or '')
+    if not m:
+        return None
+    info = {}
+    for part in m.group(1).split(';'):
+        if '=' in part:
+            k, v = part.split('=', 1)
+            info[k.strip()] = v.strip()
+    try:
+        info['depart_date'] = datetime.strptime(info['depart'], '%Y-%m-%d').date()
+        info['return_date'] = datetime.strptime(info['return'], '%Y-%m-%d').date()
+        info['nights'] = int(info.get('nights') or
+                               (info['return_date'] - info['depart_date']).days)
+    except Exception:
+        return None
+    info.setdefault('person', 'ผู้ประกาศ')
+    info.setdefault('kind', 'เดินทาง')
+    return info
+
+
+def overnight_morning_line(description, today, section):
+    # รอบ 45 (นายเคาะจังหวะเย็น 15 ธ.ค. 2569 จากเคสอาหนุ่ยไปสัมมนาเสาร์-อาทิตย์):
+    # ประกาศนอนค้างเล่าในสรุปเช้ากลุ่ม 3 จังหวะโดยไม่ใช้ push กลุ่มเลย —
+    # วันก่อนไป (หัวข้อพรุ่งนี้ต้องเตรียม): พรุ่งนี้อาหนุ่ยไม่อยู่ บ้านวางแผนดูแลกัน
+    # วันไป: สุดสัปดาห์นี้/วันนี้อาหนุ่ยไม่อยู่  วันกลับ: วันนี้อาหนุ่ยกลับบ้าน
+    # คืน '' = อีเวนต์นอนค้างแต่ไม่ใช่วันที่ต้องเล่าในหัวข้อนี้ (ให้ผู้เรียกข้าม
+    # บรรทัดทั่วไป ไม่โชว์ชื่ออีเวนต์ดิบซ้ำ) คืน None = ไม่ใช่อีเวนต์นอนค้าง
+    info = overnight_trip_info(description)
+    if not info:
+        return None
+    person, kind, nights = info['person'], info['kind'], info['nights']
+    ret_label = THAI_WEEKDAYS[info['return_date'].weekday()] + (info.get('rpart') or '')
+    if section == 'tomorrow':
+        if info['depart_date'] == today + timedelta(days=1):
+            return (f"• พรุ่งนี้{person}ไม่อยู่ครับ ไป{kind} นอนค้าง {nights} คืน "
+                    f"กลับ{ret_label} — วางแผนดูแลกันไว้ครับ")
+        return ''
+    if today == info['depart_date']:
+        if info['depart_date'].weekday() == 5:  # ไปวันเสาร์ = ไม่อยู่ทั้งสุดสัปดาห์
+            return (f"• สุดสัปดาห์นี้{person}ไม่อยู่ครับ ไป{kind} นอนค้าง {nights} คืน "
+                    f"กลับ{ret_label}")
+        return (f"• วันนี้{person}ไป{kind} นอนค้าง {nights} คืน กลับ{ret_label} "
+                f"— ช่วงนี้{person}ไม่อยู่ครับ")
+    if today == info['return_date']:
+        return f"• วันนี้{person}กลับบ้านครับ (ไป{kind} นอนค้าง {nights} คืน)"
+    if info['depart_date'] < today < info['return_date']:
+        return f"• {person}ยังไม่อยู่ครับ ไป{kind} กลับ{ret_label}"
+    return ''
+
+
 def tomorrow_prep_entries(now):
     # คืน (บรรทัด, event ID ที่แสดงจริง) — รอบ 23 ข้อ 3: เดิมฟังก์ชันนี้คืนแค่บรรทัดข้อความ
     # ตัวเตือนจึงไม่รู้ว่าอีเวนต์ "พรุ่งนี้" ตัวไหนถูกทักทายเล่าไปแล้วบ้าง ต่างจากหัวข้อวันนี้
@@ -2773,6 +2838,14 @@ def tomorrow_prep_entries(now):
                 continue  # ข้ามอีเวนต์ทั้งวัน (ไม่มีเวลาเริ่ม)
             if 'เปิดไฟ' in summary:
                 continue  # งานประจำทุกวัน ไม่ต้องเตรียมอะไร
+            # รอบ 45: อีเวนต์นอนค้างที่เริ่มพรุ่งนี้เล่าในหัวข้อนี้ว่าใครจะไม่อยู่
+            # (เคสอาหนุ่ยสัมมนา: เช้าวันศุกร์บ้านต้องรู้ว่าพรุ่งนี้อาหนุ่ยไม่อยู่)
+            ov_line = overnight_morning_line(e.get('description', ''), now.date(), 'tomorrow')
+            if ov_line:
+                items.append((ov_line, e.get('id')))
+                continue
+            if ov_line == '':
+                continue  # นอนค้างแต่ไม่ใช่วันไปของพรุ่งนี้ — วันกลับสรุปเช้าวันนั้นเล่าเอง
             if is_announce_personal_only(e.get('description', '')):
                 continue  # รอบ 44: รายการเตือนส่วนตัวไม่ประกาศในสรุปกลุ่ม
             start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
@@ -2839,7 +2912,9 @@ def _today_schedule_entries(now):
                 continue  # รอบ 44: รายการเตือนส่วนตัวไม่ประกาศในสรุปกลุ่ม
             start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
             end_str = (e.get('end') or {}).get('dateTime')
-            if end_str and 'วันพระ' not in summary:
+            # รอบ 45: อีเวนต์นอนค้างจบเที่ยงวันกลับ ทักเช้าหลังเที่ยงยังต้องเห็น
+            # บรรทัด "วันนี้กลับบ้าน" จึงยกเว้นตัวตัดรายการจบแล้วแบบเดียวกับวันพระ
+            if end_str and 'วันพระ' not in summary and '[overnight-trip:' not in (e.get('description', '') or ''):
                 if datetime.fromisoformat(end_str).astimezone(now.tzinfo) <= now:
                     continue  # จบไปแล้วก่อนคนทักเช้า ไม่ต้องเล่าซ้ำ
             # รอบ 17: เขียนเป็น "สิ่งที่ต้องทำ" ไม่ใช่แค่ชื่ออีเวนต์ลอย ๆ — วันพระของวันนี้ต้องตัดท้าย
@@ -2847,7 +2922,14 @@ def _today_schedule_entries(now):
             # บอกไปแล้ว (เคสจริงเช้า 3 พ.ย. 2569: push วันพระยังพ่วงประโยคซื้อดอกไม้ในวันพระจริง
             # คนอ่านเลยแยกไม่ออกว่าวันไหนซื้อ วันไหนไหว้) ส่วนน้ำดื่มมาส่งให้บอกการเตรียมถัง/เงินไว้เลย
             # เพราะอาหนุ่ยต้องเตรียมก่อนรถมาถึง (ประวัติส่งจริง: 7 ถัง 210 บาททุก 14 วัน)
-            if 'วันพระ' in summary:
+            # รอบ 45: บรรทัดนอนค้างตามวัน (วันไป/ระหว่างไม่อยู่/วันกลับ) แทน
+            # บรรทัดชื่ออีเวนต์ดิบ — บ้านอ่านแล้วรู้ทันทีว่าใครไม่อยู่หรือกลับวันนี้
+            ov_line = overnight_morning_line(e.get('description', ''), now.date(), 'today')
+            if ov_line:
+                entries.append((ov_line, e.get('id')))
+            elif ov_line == '':
+                continue
+            elif 'วันพระ' in summary:
                 clean = ' '.join(summary.replace('(ซื้อดอกไม้เตรียมไว้)', '').split())
                 entries.append((f"• {start_dt.strftime('%H:%M')} น. {clean} — วันนี้วันพระครับ", e.get('id')))
             elif 'น้ำดื่มมาส่ง' in summary:
@@ -4804,6 +4886,174 @@ def _post_announcement_draft(group_id, now=None):
             PENDING_ANNOUNCE.pop(group_id, None)
 
 
+# ===== รอบ 45: ประกาศไปนอนค้าง (สัมมนา/อบรม/ไม่อยู่หลายวัน) =====
+# เคสจริงบ่าย 15 ธ.ค. 2569: อาหนุ่ยโพสต์ในกลุ่มพร้อมภาพกำหนดการสัมมนา
+# "@เชฟเทียน @Snukie *_* เสาร์นี้อาหนุ่ยไปสัมมนานะครับ นอน 1 คืนกลับอาทิตย์เช้า"
+# (สัมมนาภาควิชาคณิตศาสตร์ มช. 19-20 ธ.ค. นอน 1 คืน) บอทเงียบสนิทเพราะ
+# ประกาศแบบนี้ไม่มีเวลาเริ่มชัดเจนและเป็นช่วงข้ามวัน ไม่เข้าทั้งตัวแยกนัดเดี่ยว
+# และประกาศตาราง r41-r43 — ทั้งที่เรื่อง "คนหลักของบ้านไม่อยู่คืนเสาร์" คือ
+# ข้อมูลที่บ้านต้องใช้วางแผนดูแลอานุกแทนมากที่สุด
+# นายเคาะจังหวะเตือนเย็น 15 ธ.ค.: ไม่ใช้ push กลุ่มเลย — เช้าวันศุกร์สรุปกลุ่ม
+# บอกว่าพรุ่งนี้อาหนุ่ยไม่อยู่ (หัวข้อพรุ่งนี้ต้องเตรียม) เช้าวันเสาร์ push ส่วนตัว
+# เตือนอาหนุ่ยก่อนออกเดินทางอย่างเดียว + สรุปกลุ่มบอกสุดสัปดาห์นี้อาหนุ่ยไม่อยู่
+# เช้าวันอาทิตย์สรุปกลุ่มบอกวันนี้อาหนุ่ยกลับบ้าน (บรรทัดสรุปเช้าอยู่ที่
+# overnight_morning_line) โฟลว์ยืนยันใช้ร่างทวนเจ้าของโพสต์แบบ r41-r43:
+# ไม่ยืนยันภายใน 10 นาทีทิ้งเงียบ ห้ามลงปฏิทินเองเด็ดขาด การจับประกาศเป็น
+# กฎ deterministic ล้วน ไม่ผ่าน AI ตัดสิน
+_OVERNIGHT_WEEKDAYS = {'จันทร์': 0, 'อังคาร': 1, 'พุธ': 2, 'พฤหัสบดี': 3,
+                       'พฤหัส': 3, 'ศุกร์': 4, 'เสาร์': 5, 'อาทิตย์': 6}
+_OVERNIGHT_WD_PAT = r'(?:วัน)?(พฤหัสบดี|พฤหัส|จันทร์|อังคาร|พุธ|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)?'
+# คำบอกว่าเป็นเรื่องผ่านไปแล้ว/คำถาม — ไม่ใช่ประกาศแผนข้างหน้า ไม่จับเด็ดขาด
+_OVERNIGHT_BLOCKERS = ('ที่แล้ว', 'เมื่อวาน', 'เมื่อคืน', 'ไปมาแล้ว', 'กลับมาแล้ว',
+                       'กลับถึงบ้านแล้ว', 'ไหม', 'มั้ย', 'หรือเปล่า', 'กี่คืน')
+
+
+def _overnight_next_weekday(today, weekday, strictly_after=False):
+    delta = (weekday - today.weekday()) % 7
+    if delta == 0 and strictly_after:
+        delta = 7
+    return today + timedelta(days=delta)
+
+
+def parse_overnight_announcement(text, now=None):
+    # คืน dict {person, kind, depart, return, nights, return_part} ถ้าเข้า
+    # ข่ายประกาศนอนค้าง ไม่งั้น None — ทริกเกอร์แคบ: ต้องมีสัญญาณนอนค้าง
+    # (นอน N คืน/นอนค้าง/ค้างคืน) คู่กับสัญญาณเดินทาง (ไปสัมมนา/ไปอบรม/...)
+    # หรือสัญญาณวันกลับ (กลับ<วัน>) อย่างใดอย่างหนึ่ง คุยเรื่องสัมมนาเฉย ๆ
+    # ไม่มีนอนค้าง = ไม่จับ (กันบอทแทรกวงคุยครอบครัว)
+    tz = pytz.timezone('Asia/Bangkok')
+    today = (now or datetime.now(tz)).date()
+    # ตัด @mention นำหน้าออกก่อน — เคสจริงอาหนุ่ยแท็ก @เชฟเทียน (อากง) กับ
+    # @Snukie เป็นผู้รับสาร ไม่ใช่คนเดินทาง ถ้าไม่ตัดจะจับอากงเป็นคนไปแทน
+    t = re.sub(r'@\S+', ' ', clean_line_text_preserve_lines(text or ''))
+    t = ' '.join(t.split())
+    if not t or any(b in t for b in _OVERNIGHT_BLOCKERS):
+        return None
+    m_nights = re.search(r'นอน\s*(\d{1,2}|หนึ่ง|สอง|สาม|สี่|ห้า)\s*คืน', t)
+    has_overnight = bool(m_nights) or 'นอนค้าง' in t or 'ค้างคืน' in t
+    if not has_overnight:
+        return None
+    nights = _num_value(m_nights.group(1)) if m_nights else 1
+    m_kind = re.search(r'ไป\s*(สัมมนา|อบรม|ประชุม|เที่ยว|ทำงาน|ต่างจังหวัด|ธุระ)', t)
+    m_return = re.search(r'กลับ\s*' + _OVERNIGHT_WD_PAT + r'\s*(เช้า|บ่าย|เย็น|ค่ำ)?', t)
+    m_return_rel = re.search(r'กลับ\s*(พรุ่งนี้|มะรืน)', t)
+    if not m_kind and not m_return and not m_return_rel and 'ไม่อยู่' not in t:
+        return None
+    kind = m_kind.group(1) if m_kind else 'เดินทาง'
+    # คนเดินทาง = ชื่อคนที่อยู่ใกล้ก่อนคำว่าไป<กิจกรรม> ที่สุด (อาหนุ่ยไปสัมมนา)
+    # ไม่มีชื่อ = คนโพสต์เดินทางเอง (ผู้เรียกเติมชื่อผู้ประกาศให้)
+    person = None
+    anchor = m_kind.start() if m_kind else len(t)
+    best_pos = -1
+    for canonical, names in ANNOUNCE_ASSIGNEE_NAMES:
+        for n in names:
+            if n == 'หนึ่ง':
+                continue  # ชนคำบอกจำนวนแบบเดียวกับหัวข้อประกาศ r42
+            pos = t.rfind(n, 0, anchor)
+            if pos > best_pos:
+                best_pos, person = pos, canonical
+    # วันไป: อ่านจากส่วนก่อนคำว่ากลับ (เสาร์นี้/พรุ่งนี้/วันที่เต็ม) ใช้ตัวจับวัน
+    # ชุดเดียวกับหัวข้อประกาศตาราง r43 — ไม่มีสัญญาณวันไปเลย ให้อนุมานจาก
+    # วันกลับลบจำนวนคืน (กลับอาทิตย์ นอน 1 คืน = ไปเสาร์)
+    depart_segment = t[:m_return.start()] if m_return else t
+    depart, depart_explicit = detect_announce_target_date([depart_segment], today)
+    return_date = None
+    return_part = ''
+    if m_return:
+        return_part = m_return.group(2) or ''
+        ret_wd = _OVERNIGHT_WEEKDAYS[m_return.group(1)]
+        if depart_explicit:
+            cand = depart + timedelta(days=nights)
+            return_date = cand if cand.weekday() == ret_wd else \
+                _overnight_next_weekday(depart, ret_wd, strictly_after=True)
+        else:
+            return_date = _overnight_next_weekday(today, ret_wd, strictly_after=True)
+            depart = return_date - timedelta(days=nights)
+    elif m_return_rel:
+        rel = today + timedelta(days=1 if m_return_rel.group(1) == 'พรุ่งนี้' else 2)
+        return_date = rel if rel > depart else depart + timedelta(days=nights)
+    else:
+        return_date = depart + timedelta(days=nights)
+    # กันวันที่ผ่านไปแล้ว/ช่วงยาวผิดปกติ — ประกาศที่ตีความแล้ววันไปอยู่ข้างหลัง
+    # คืออ่านผิด ไม่เสนอร่างเลยดีกว่าเสนอร่างผิดให้บ้านกดยืนยันตาม
+    if depart < today or return_date <= depart or (return_date - depart).days > 30:
+        return None
+    if (depart - today).days > 60:
+        return None
+    return {'person': person, 'kind': kind, 'depart': depart.isoformat(),
+            'return': return_date.isoformat(),
+            'nights': (return_date - depart).days,
+            'return_part': return_part}
+
+
+def format_overnight_draft(trip, sender_name):
+    # ร่างทวนประกาศนอนค้าง โชว์วันไป-กลับเต็มและจังหวะเตือนที่นายเคาะไว้
+    # เจ้าของโพสต์ตรวจก่อนยืนยันว่าใครไป วันไหน กลับวันไหน ใครโดนเตือนบ้าง
+    person = trip.get('person') or sender_name
+    depart = datetime.strptime(trip['depart'], '%Y-%m-%d')
+    ret = datetime.strptime(trip['return'], '%Y-%m-%d')
+    ret_label = THAI_WEEKDAYS[ret.weekday()] + (trip.get('return_part') or '')
+    return (
+        f"🧳 **เห็นประกาศไปนอนค้างของ{sender_name}ครับ — ทวนให้แบบนี้**\n"
+        f"• {person}ไป{trip['kind']} {fmt_thai_date(depart)} นอนค้าง {trip['nights']} คืน "
+        f"กลับ{ret_label} ({fmt_thai_date(ret)})\n"
+        f"• เช้าวันก่อนไป สรุปกลุ่มจะบอกว่าพรุ่งนี้{person}ไม่อยู่\n"
+        f"• เช้าวันไป เตือนส่วนตัว{person}ก่อนออกเดินทาง + สรุปกลุ่มบอกช่วงนี้{person}ไม่อยู่\n"
+        f"• เช้าวันกลับ สรุปกลุ่มบอกวันนี้{person}กลับบ้าน\n"
+        f'👉 เจ้าของประกาศพิมพ์ "ตกลง" = ลงปฏิทินตามนี้ / พิมพ์ "ไม่เอา" ถ้าไม่ลง\n'
+        f"ไม่ตอบภายใน 10 นาที บอททิ้งร่างเงียบ ๆ ครับ")
+
+
+def _confirm_overnight_trip(event, pend, user_id):
+    # เจ้าของประกาศยืนยันแล้ว: สร้างอีเวนต์เดียวครอบช่วงไป-กลับ (เริ่ม 08:00
+    # วันไป จบเที่ยงวันกลับ) แท็ก overnight-trip ให้สรุปเช้าเล่ารายวัน และ
+    # overnight-personal ให้ตัวเตือน push ส่วนตัวคนเดินทางเช้าวันไปก่อน
+    # ออกเดินทาง 30 นาที (07:30) — push เดียวของทั้งเรื่อง ไม่มี push กลุ่ม
+    trip = pend['trip']
+    sender_name = pend.get('sender_name') or 'ผู้ประกาศ'
+    person = trip.get('person') or sender_name
+    # กันลงซ้ำ: วันไปเดียวกันมีอีเวนต์นอนค้างของคนเดียวกันอยู่แล้ว = ไม่สร้างซ้ำ
+    depart_day = datetime.strptime(trip['depart'], '%Y-%m-%d').date()
+    for e in fetch_events_on_day(depart_day):
+        info = overnight_trip_info(e.get('description', ''))
+        if info and info['depart_date'] == depart_day and info['person'] == person:
+            line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(text=f"🧳 ประกาศนอนค้างของ{person}ช่วงนี้มีในปฏิทินแล้วครับ ไม่ลงซ้ำให้ครับ"))
+            return True
+    # ปลายทาง push ส่วนตัว: คนเดินทางตาม env รายคนชุดเดียวกับประกาศตาราง
+    # (ANNOUNCE_USER_ID_NUI ฯลฯ) ยังไม่ตั้ง env/ไม่รู้ชื่อ = เตือนคนโพสต์แทน
+    # ไม่เดา userId เองเด็ดขาด
+    target = _announce_person_uid(trip['person']) if trip.get('person') else None
+    target = target or user_id
+    tag = (f"[overnight-trip:person={person};kind={trip['kind']};depart={trip['depart']};"
+           f"return={trip['return']};nights={trip['nights']};rpart={trip.get('return_part') or ''}] "
+           f"[overnight-personal:{target}]")
+    summary = f"{person}ไป{trip['kind']} นอนค้าง {trip['nights']} คืน"
+    ok = add_to_calendar(summary, f"{trip['depart']}T08:00:00", [30],
+                         description_extra=tag,
+                         end_time_str=f"{trip['return']}T12:00:00")
+    print(f"[r45-overnight] confirmed person={person} depart={trip['depart']} "
+          f"return={trip['return']} created={bool(ok)}")
+    if not ok:
+        line_bot_api.reply_message(
+            event.reply_token,
+            TextSendMessage(text="🧳 ลงปฏิทินไม่สำเร็จครับ ลองประกาศใหม่อีกครั้งนะครับ"))
+        return True
+    depart = datetime.strptime(trip['depart'], '%Y-%m-%d')
+    ret = datetime.strptime(trip['return'], '%Y-%m-%d')
+    ret_label = THAI_WEEKDAYS[ret.weekday()] + (trip.get('return_part') or '')
+    line_bot_api.reply_message(
+        event.reply_token,
+        TextSendMessage(text=(
+            f"📅 **ลงปฏิทินครอบครัวแล้วครับ** {person}ไป{trip['kind']} "
+            f"{fmt_thai_date(depart)} นอนค้าง {trip['nights']} คืน กลับ{ret_label} "
+            f"({fmt_thai_date(ret)})\n"
+            f"เช้าวันไปจะเตือนส่วนตัว{person}ก่อนออกเดินทาง ส่วนกลุ่มจะเห็นในสรุปเช้าครับ")))
+    return True
+
+
+
 def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
     # คืน True = ข้อความนี้เป็นของโฟลว์ประกาศตาราง (จบที่นี่) / False = ไหลต่อปกติ
     source = event.source
@@ -4824,6 +5074,25 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
 
     # ชั้นยืนยัน: เจ้าของโพสต์เท่านั้น คนอื่นพิมพ์อะไรก็ไม่แตะร่าง
     if pend and pend.get('stage') == 'confirm' and pend.get('owner') == user_id:
+        # รอบ 45: ร่างประกาศนอนค้างใช้ช่องรอเดียวกัน จังหวะเตือนตายตัวตามที่
+        # นายเคาะ (push ส่วนตัวเช้าวันไป + สรุปเช้ากลุ่ม) จึงไม่มีให้เลือกโหมด
+        # ตกลง/ส่วนตัว/กลุ่ม แปลว่ายืนยันตามร่างทั้งหมด ไม่เอา = ทิ้งร่าง
+        if pend.get('kind') == 'overnight':
+            if is_reject_word(raw_text):
+                with ANNOUNCE_LOCK:
+                    PENDING_ANNOUNCE.pop(group_id, None)
+                line_bot_api.reply_message(
+                    event.reply_token,
+                    TextSendMessage(text="รับทราบครับ ไม่ลงประกาศนอนค้างลงปฏิทิน"))
+                return True
+            sq_ov = _squeeze_for_match(raw_text or '')
+            if (is_confirm_word(raw_text)
+                    or _squeeze_for_match('ส่วนตัว') in sq_ov
+                    or _squeeze_for_match('กลุ่ม') in sq_ov):
+                with ANNOUNCE_LOCK:
+                    PENDING_ANNOUNCE.pop(group_id, None)
+                return _confirm_overnight_trip(event, pend, user_id)
+            return False  # ข้อความอื่นระหว่างรอ — ร่างรอต่อ ไม่แย่งโฟลว์
         sq = _squeeze_for_match(raw_text or '')
         mode = None
         if is_reject_word(raw_text):
@@ -4875,6 +5144,26 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
         print(f"[r43-announce] confirmed mode={mode} created={len(created)} skipped={len(skipped)}")
         line_bot_api.reply_message(event.reply_token, TextSendMessage(text="\n".join(lines)))
         return True
+
+    # รอบ 45: ประกาศนอนค้างเป็นข้อความเดี่ยวจบในตัว ไม่ต้องรอรวมหลายข้อความ
+    # แบบประกาศตาราง จึงทวนร่างทันทีด้วย reply token ของข้อความนั้นเลย
+    # (ภาพกำหนดการที่ส่งแยกมา บอทไม่อ่าน — วันไป-กลับมาจากตัวข้อความล้วน)
+    if not pend:
+        trip = parse_overnight_announcement(raw_text, now=now)
+        if trip:
+            sender_name = get_user_display_name(user_id, group_id)
+            with ANNOUNCE_LOCK:
+                PENDING_ANNOUNCE[group_id] = {
+                    'stage': 'confirm', 'kind': 'overnight', 'owner': user_id,
+                    'trip': trip, 'sender_name': sender_name,
+                    'expires': now + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES),
+                }
+            print(f"[r45-overnight] draft posted group={group_id} "
+                  f"person={trip.get('person')} depart={trip['depart']} return={trip['return']}")
+            line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(text=format_overnight_draft(trip, sender_name)))
+            return True
 
     # ชั้นรอรวม: เจ้าของเดิมส่งรายการเพิ่มภายใน 15 วิ ให้รวมเข้าร่างเดียวกัน
     items = parse_announcement_items(raw_text, now=now)

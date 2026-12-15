@@ -31,7 +31,7 @@ CASE = ("- 10 โมงช่างหน้าต่างมา\n- เที�
         "- บ่ายสามครึ่ง ส่งอานุกไปทำงาน")
 
 # ---------- 1: เวอร์ชัน + แยกประกาศเคสจริง ----------
-check('BOT_VERSION เป็น r41', getattr(main, 'BOT_VERSION', None) == '2026-12-14-r41')
+check('BOT_VERSION เป็น r41', (getattr(main, 'BOT_VERSION', '') or '') >= '2026-12-14-r41')
 items = main.parse_announcement_items(CASE)
 check('เคสอาหนุ่ยแยกได้ 4 รายการ', items is not None and len(items) == 4)
 check('เวลา 10:00/12:00/14:00/15:30',

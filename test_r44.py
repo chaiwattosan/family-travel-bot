@@ -23,7 +23,7 @@ def check(name, cond):
 
 
 TZ = pytz.timezone('Asia/Bangkok')
-check('BOT_VERSION เป็น r44', getattr(main, 'BOT_VERSION', None) == '2026-12-15-r44')
+check('BOT_VERSION เป็น r44', (getattr(main, 'BOT_VERSION', '') or '') >= '2026-12-15-r44')
 
 personal = '[announce-personal:Uaaa,Ubbb] [remind:30]'
 group = '[announce-personal:Uaaa,Ubbb] [announce-group] [remind:30]'

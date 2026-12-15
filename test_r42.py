@@ -33,7 +33,7 @@ CASE = ("แผนงานอาหนุ่ยวันนี้\n"
 NO_HEADER = CASE.split('\n', 1)[1]
 
 # ---------- 1: เวอร์ชัน + จับชื่อในหัวข้อ ----------
-check('BOT_VERSION เป็น r42', getattr(main, 'BOT_VERSION', None) == '2026-12-14-r42')
+check('BOT_VERSION เป็น r42', (getattr(main, 'BOT_VERSION', '') or '') >= '2026-12-14-r42')
 items = main.parse_announcement_items(CASE)
 check('แยกได้ 4 รายการ', items is not None and len(items) == 4)
 check('หัวข้ออาหนุ่ยผูกทุกรายการ',

@@ -32,7 +32,7 @@ CASE = ("แผนงานอาหนุ่ย พรุ่งนี้\n"
 now = TZ.localize(datetime(2026, 12, 14, 13, 34))  # เวลาโพสต์จริงโดยประมาณ
 
 # ---------- 1: เวอร์ชัน + จับพรุ่งนี้จากหัวข้อ ----------
-check('BOT_VERSION เป็น r43', getattr(main, 'BOT_VERSION', None) == '2026-12-14-r43')
+check('BOT_VERSION เป็น r43', (getattr(main, 'BOT_VERSION', '') or '') >= '2026-12-14-r43')
 items = main.parse_announcement_items(CASE, now=now)
 check('แยกได้ 6 รายการ', items is not None and len(items) == 6)
 check('ทุกรายการเลื่อนไปพรุ่งนี้ 15 ธ.ค. 2026',
