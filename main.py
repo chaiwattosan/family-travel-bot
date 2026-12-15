@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-14-r43'
+BOT_VERSION = '2026-12-15-r44'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -1963,6 +1963,32 @@ def announce_personal_target(description):
     targets = announce_personal_targets(description)
     return targets[0] if targets else None
 
+def is_announce_personal_only(description):
+    # รอบ 44 (เคสจริงเช้า 15 ธ.ค. 2569): นายโพสต์แผนอาหนุ่ยแทนและเลือกเตือน
+    # "ส่วนตัว" ไว้ เตือน 30 นาทีก็ยิงตรงหานาย+อาหนุ่ยถูกแล้ว แต่สรุปเช้าในกลุ่ม
+    # ยังโชว์รายการส่วนตัวพวกนั้นทั้งชุด เพราะสรุปเช้าอ่านปฏิทินครอบครัวทั้งหมด
+    # โดยไม่แยกแท็ก — คนเลือกส่วนตัวแปลว่าไม่ต้องประกาศในกลุ่ม รายการที่มีแท็ก
+    # announce-personal และไม่มี announce-group จึงต้องไม่โผล่ในสรุปกลุ่ม
+    # (ทั้งหัวข้อวันนี้และพรุ่งนี้ต้องเตรียม) ส่วนโหมดกลุ่มยังโชว์ตามเดิม
+    desc = description or ''
+    return '[announce-personal:' in desc and '[announce-group]' not in desc
+
+def reminder_window_minutes(minutes, grace, description):
+    # รอบ 44 (เคสเดียวกัน): รายการ 07:00 ตื่นไปทำงานของอาหนุ่ยพลาดเตือน 06:30
+    # เพราะ Render free หลับ 06:22 ตื่น 07:11 รายการเริ่มไปแล้ว — เตือนส่วนตัว
+    # จากประกาศตารางคือสิ่งที่เจ้าของแผนรอใช้จริง (วัดผลที่อาหนุ่ยใช้ต่อ) ถ้าเครื่อง
+    # ตื่นช้าแต่รายการยังไม่เริ่ม ให้ตามเตือนทันทีจนถึงเวลาเริ่ม แทนหน้าต่าง 15 นาที
+    # เดิมที่หลุดแล้วหายเงียบ เตือนชนิดอื่นคงหน้าต่างเดิมทุกอย่าง
+    if minutes >= 1440:
+        window = max(grace, 12 * 60)
+    elif minutes >= 180:
+        window = max(grace, 60)
+    else:
+        window = max(grace, 15)
+    if announce_personal_targets(description) and minutes <= 60:
+        window = max(window, minutes)
+    return window
+
 def any_direct_target(summary, description):
     # ปลายทางยิงตรงรวมทุกเส้นทาง (ส่วนตัวของนายมาก่อน แล้วค่อยประกาศตารางรอบ 41
     # แล้วค่อยเส้นทางเฉพาะเรื่องรอบ 19)
@@ -2094,13 +2120,8 @@ def background_calendar_reminder_worker():
                     # — รอบ 26 ข้อ 1 ยกเลิกข้อยอมรับข้อนี้แล้ว: notified เก็บลง bot_state ตั้งแต่เริ่ม
                     # (ดู load_persisted_notified/mark_notified) รีสตาร์ตแล้วจำได้ว่ายิงอะไรไปแล้ว
                     # เหลือความเสี่ยงซ้ำเฉพาะกรณีชีต bot_state อ่าน/เขียนไม่ได้พอดีในรอบนั้นเท่านั้น
-                    window = grace
-                    if minutes >= 1440:
-                        window = max(window, 12 * 60)
-                    elif minutes >= 180:
-                        window = max(window, 60)
-                    else:
-                        window = max(window, 15)
+                    window = reminder_window_minutes(
+                        minutes, grace, event.get('description', ''))
                     if reminder_due(fire_time, now, window):
                         key = f"{event['id']}|{start_str}|{minutes}"
                         if key in notified:
@@ -2752,6 +2773,8 @@ def tomorrow_prep_entries(now):
                 continue  # ข้ามอีเวนต์ทั้งวัน (ไม่มีเวลาเริ่ม)
             if 'เปิดไฟ' in summary:
                 continue  # งานประจำทุกวัน ไม่ต้องเตรียมอะไร
+            if is_announce_personal_only(e.get('description', '')):
+                continue  # รอบ 44: รายการเตือนส่วนตัวไม่ประกาศในสรุปกลุ่ม
             start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
             hhmm = start_dt.strftime('%H:%M')
             if 'วันพระ' in summary:
@@ -2812,6 +2835,8 @@ def _today_schedule_entries(now):
                 continue  # ข้ามอีเวนต์ทั้งวัน (ไม่มีเวลาเริ่ม)
             if 'เปิดไฟ' in summary:
                 continue  # งานประจำทุกวัน ไม่ต้องสรุป (เหตุผลในคอมเมนต์หัวฟังก์ชัน)
+            if is_announce_personal_only(e.get('description', '')):
+                continue  # รอบ 44: รายการเตือนส่วนตัวไม่ประกาศในสรุปกลุ่ม
             start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
             end_str = (e.get('end') or {}).get('dateTime')
             if end_str and 'วันพระ' not in summary:
@@ -3904,8 +3929,13 @@ def answer_person_summary(person, hospital_only=False, include_personal=False):
     # รายการจากปฏิทินส่วนตัวติดป้าย [ปฏิทินส่วนตัว] ท้ายบรรทัด
     match_names = next(m for c, _a, m in PERSON_SUMMARY_PEOPLE if c == person)
     events = fetch_upcoming_events(days=180, max_results=250, include_personal=include_personal)
+    # รอบ 44: อีเวนต์จากปฏิทินส่วนตัวของนายจับคู่เฉพาะหัวข้อ ไม่ค้น description
+    # (เคสจริง: IMC Webinar จากปฏิทินส่วนตัวโผล่ในรายการนัดของอานุก เพราะ
+    # description มีชื่อคนอื่นปนอยู่) ปฏิทินครอบครัวค้นหัวข้อ+รายละเอียดตามเดิม
     mine = [e for e in events
-            if any(n in f"{e['summary']} {e['description']}" for n in match_names)]
+            if any(n in (e['summary'] if e.get('source') == 'personal'
+                         else f"{e['summary']} {e['description']}")
+                   for n in match_names)]
     if hospital_only:
         mine = [e for e in mine
                 if is_hospital_appointment(e['summary'], e['description'])]
