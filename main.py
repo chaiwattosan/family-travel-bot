@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-15-r45'
+BOT_VERSION = '2026-12-16-r46'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -2325,6 +2325,14 @@ reminder_thread.start()
 # ค่า us_aqi ดิบจาก API ไม่สอดคล้องกับ PM2.5 ของมันเอง (ฝุ่นสูงสุด 28 µg/m³ แต่ AQI โผล่ 175)
 # จึงรายงาน PM2.5 เป็น µg/m³ ตรง ๆ และจัดระดับด้วยเกณฑ์ไทย ไม่ใช้ค่าดัชนีสำเร็จรูปที่ไม่น่าเชื่อ
 MORNING_GREETED = {'date': None, 'group': None}
+# รอบ 46: ทักทายเช้าที่ reply ไม่สำเร็จเพราะ reply token หมดอายุ (เคสจริงเช้า
+# 16 ธ.ค. 2569: เครื่อง Render หลับอยู่ อาหนุ่ยทัก 09:30 เครื่องใช้เวลาตื่น +
+# ประกอบข้อความจน token ของข้อความ "555" หมดอายุ log ขึ้น Invalid reply token
+# แล้วทักทายออกทาง push กินโควตาแทน) — เก็บธง "รอข้อความถัดไป" ไว้ ตัวเตือน
+# จะไม่ push ทักทายแทนในช่วงเช้า (ก่อน 11:00) ข้อความถัดไปในกลุ่มจะ reply ฟรี
+# ให้เอง เลยหน้าต่างเช้าไปแล้วค่อยกลับไปกฎ push เดิม (เตือนแรกของวันอัปเกรด
+# เป็นทักทาย) ธงนี้อยู่หน่วยความจำอย่างเดียวพอ เพราะเครื่องตื่นแล้วในเช้านั้น
+GREETING_PENDING = {'date': None, 'group': None}
 # รอบ 18: ล็อกสำหรับจองสิทธิ์ทักทายเช้า — เคสจริง 5 พ.ย. 2569 ข้อความเช้า 2 อันมาติดกัน
 # ห่างกัน 2 วินาทีถูกประมวลผลพร้อมกันสองเส้น ทั้งคู่เช็กธงก่อนอีกฝ่ายตั้งธงทัน (ธงเดิมตั้งหลัง
 # ดึงอากาศเสร็จ ซึ่งกินเวลาหลายวินาที) เลยทักซ้ำ 2 รอบ ดู maybe_morning_greeting ด้านล่าง
@@ -2883,8 +2891,14 @@ def _today_schedule_entries(now):
     # ให้ผู้เรียกบันทึก ID ลง state ตัวเตือนจะข้ามเฉพาะ ID เหล่านั้นและเฉพาะเตือนธรรมดา [30] นาที
     # ส่วนประเภทยกเว้น — หาหมอ/เตือนหลายชั้นที่สมาชิกสั่งไว้ — ยังยิงตามปกติตามหลักกันลืมเดิม)
     # กติกากรอง (กันสรุปกลายเป็นขยะจนคนเลิกอ่าน):
-    # - ตัดงานประจำทุกวัน "เปิดไฟหน้าบ้าน 18:30" ออก — เคสจริงวันนี้ (2 พ.ย.) ปฏิทินมีแค่รายการนี้รายการเดียว
-    #   ถ้าไม่ตัด ทักทายเช้าจะแถมสรุปที่ทุกคนรู้อยู่แล้วทุกวัน
+    # - รอบ 46 แก้กฎเดิมที่ตัดงานประจำ "เปิดไฟหน้าบ้าน 18:30" ออกทั้งหมด:
+    #   เคสจริงเช้า 16 ธ.ค. 2569 อาหนุ่ยถามในกลุ่ม "วันนี้มีนัดหมายอะไรบ้าง"
+    #   บอทตอบมีเปิดไฟหน้าบ้าน 18:30 น. แต่นาทีถัดมาสรุปทักทายเช้าบอก
+    #   "วันนี้ไม่มีนัดหมายครับ" เพราะสรุปเช้าตัดเปิดไฟทิ้ง — สองข้อความติดกัน
+    #   ขัดกันเองจนอาหนุ่ยพิมพ์ 555 รอบนี้จึงแสดงบรรทัดเปิดไฟในหัวข้อ
+    #   "วันนี้ต้องทำ" ให้ตรงกับคำตอบถามนัดเสมอ แต่ไม่ใส่ event ID ของมันลง
+    #   listed_ids เพราะเตือนเปิดไฟยิงตรงหาอากง (รอบ 19) ต้องไม่ถูกกฎข้าม
+    #   เตือนซ้ำของทักทายเช้ากลืนไป
     # - รายการที่จบไปแล้วก่อนเวลาทัก ไม่แสดง (เช็คจากเวลาสิ้นสุด) ยกเว้น "วันพระ" ซึ่งสำคัญทั้งวัน
     #   (วันพระเริ่ม 06:30 แต่คนทักเช้าแรกอาจมาหลังนั้น ยังต้องเห็น)
     # - แสดงสูงสุด 5 รายการ เกินนั้นสรุปเป็น "และอีก N รายการ" กันข้อความยาวเกิน
@@ -2901,16 +2915,22 @@ def _today_schedule_entries(now):
             orderBy='startTime'
         ).execute()
         entries = []
+        light_lines = []
         for e in res.get('items', []):
             summary = (e.get('summary') or '').strip()
             start_str = (e.get('start') or {}).get('dateTime')
             if not summary or not start_str:
                 continue  # ข้ามอีเวนต์ทั้งวัน (ไม่มีเวลาเริ่ม)
+            start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
             if 'เปิดไฟ' in summary:
-                continue  # งานประจำทุกวัน ไม่ต้องสรุป (เหตุผลในคอมเมนต์หัวฟังก์ชัน)
+                # รอบ 46: เก็บเป็นบรรทัดท้ายหัวข้อวันนี้ (ดูคอมเมนต์หัวฟังก์ชัน)
+                # แสดงเฉพาะที่ยังไม่จบ และไม่ผูก ID เข้า listed_ids
+                end_str = (e.get('end') or {}).get('dateTime')
+                if not end_str or datetime.fromisoformat(end_str).astimezone(now.tzinfo) > now:
+                    light_lines.append(f"• {start_dt.strftime('%H:%M')} น. {summary}ครับ")
+                continue
             if is_announce_personal_only(e.get('description', '')):
                 continue  # รอบ 44: รายการเตือนส่วนตัวไม่ประกาศในสรุปกลุ่ม
-            start_dt = datetime.fromisoformat(start_str).astimezone(now.tzinfo)
             end_str = (e.get('end') or {}).get('dateTime')
             # รอบ 45: อีเวนต์นอนค้างจบเที่ยงวันกลับ ทักเช้าหลังเที่ยงยังต้องเห็น
             # บรรทัด "วันนี้กลับบ้าน" จึงยกเว้นตัวตัดรายการจบแล้วแบบเดียวกับวันพระ
@@ -2946,6 +2966,9 @@ def _today_schedule_entries(now):
         ids = [eid for _, eid in entries[:5] if eid]
         if len(entries) > 5:
             lines.append(f"• …และอีก {len(entries) - 5} รายการครับ")
+        # รอบ 46: บรรทัดเปิดไฟต่อท้ายเสมอ (ไม่นับรวมเพดาน 5 รายการ) —
+        # วันที่มีแค่เปิดไฟ สรุปเช้าจะโชว์บรรทัดนี้แทน "วันนี้ไม่มีนัดหมาย"
+        lines.extend(light_lines)
         return lines, ids, True
     except Exception as e:
         print(f"Today schedule check failed: {e}")
@@ -3032,6 +3055,13 @@ def send_greeting_push(now):
     if not group_id:
         return None
     today = now.strftime('%Y-%m-%d')
+    # รอบ 46: เช้านี้ reply token เคยหมดอายุเพราะเครื่องตื่นช้า (เคส 16 ธ.ค.
+    # 2569 อาหนุ่ยทัก 09:30) และยังอยู่ในหน้าต่างเช้า — ห้าม push ทักทายแทน
+    # ให้รอข้อความถัดไปในกลุ่มแล้ว reply ฟรี เลย 11:00 ค่อย push ตามกฎเดิม
+    if (GREETING_PENDING.get('date') == today
+            and GREETING_PENDING.get('group') == group_id and now.hour < 11):
+        print(f"Morning greeting push deferred for {today}: waiting for next group message (reply token expired earlier)")
+        return None
     lines, listed_ids = compose_greeting_lines(now)
     if not claim_greeting_state(group_id, today, listed_ids):
         return None
@@ -3141,6 +3171,12 @@ def reminder_1day_hospital_skippable_by_greeting(event, minutes, offsets):
         return False
     return not event_has_advance_prep(event)
 
+def _is_invalid_reply_token_error(e):
+    # รอบ 46: แยก error reply token หมดอายุ/ใช้ไม่ได้ ออกจาก error อื่น —
+    # เคสเครื่อง Render ตื่นช้าเช้า 16 ธ.ค. 2569 LINE ตอบ 400 Invalid reply token
+    return 'invalid reply token' in str(e).lower()
+
+
 def maybe_morning_greeting(event):
     # เรียกจากจุดที่แน่ใจว่าบอทยังไม่ได้ใช้ reply token ของข้อความนั้นเท่านั้น (ทุกโฟลว์ที่ตอบแล้วจะ return/ข้ามไปก่อน)
     # (เดิมสถานะจำในหน่วยความจำอย่างเดียวและยอมรับว่าถ้าเครื่องรีสตาร์ตกลางเช้าอาจทักซ้ำ — รอบ 20
@@ -3188,9 +3224,18 @@ def maybe_morning_greeting(event):
         # รอบ 22: บันทึก ID รายการที่เพิ่ง list ไปลง state — ตัวเตือนจะข้ามเตือน 30 นาที
         # ของรายการเหล่านั้น (เฉพาะเตือนธรรมดาของงานทั่วไป ดู reminder_skippable_by_greeting)
         write_greeting_listed(group_id, today, listed_ids)
+        GREETING_PENDING['date'] = None
+        GREETING_PENDING['group'] = None
         print(f"Morning greeting sent for {today}")
     except Exception as e:
         print(f"Morning greeting error: {e}")
+        if claimed and _is_invalid_reply_token_error(e):
+            # รอบ 46: token หมดอายุเพราะเครื่องตื่นช้า/ประกอบข้อความนาน —
+            # ไม่ push แทนให้เปลืองโควตา ตั้งธงรอข้อความถัดไปในกลุ่มช่วงเช้า
+            # แล้ว reply ฟรี (สิทธิ์ที่จองถูกคืนด้านล่าง ข้อความถัดไปจึงทักได้)
+            GREETING_PENDING['date'] = today
+            GREETING_PENDING['group'] = group_id
+            print(f"Morning greeting pending for {today}: reply token expired, waiting for next group message")
         if claimed:
             # คืนสิทธิ์ที่จองไว้ เพราะรอบนี้ส่งไม่สำเร็จ — ข้อความถัดไปในเช้าเดียวกันจะได้ลองใหม่
             with MORNING_GREETING_LOCK:

@@ -27,7 +27,7 @@ def check(name, cond):
 
 
 TZ = pytz.timezone('Asia/Bangkok')
-check('BOT_VERSION เป็น r45', getattr(main, 'BOT_VERSION', None) == '2026-12-15-r45')
+check('BOT_VERSION เป็น r45', (getattr(main, 'BOT_VERSION', '') or '') >= '2026-12-15-r45')
 
 # ---------- 1: จับข้อความจริงของอาหนุ่ย (โพสต์อังคาร 15 ธ.ค. 2569) ----------
 CASE = "@เชฟเทียน @Snukie *_* เสาร์นี้อาหนุ่ยไปสัมมนานะครับ นอน 1 คืนกลับอาทิตย์เช้า"
