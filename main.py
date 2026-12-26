@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-26-r47'
+BOT_VERSION = '2026-12-26-r48'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -4735,6 +4735,29 @@ def parse_announcement_items(text, now=None):
             # รอบ 42: บรรทัดที่ไม่ใช่รายการคือหัวข้อ (ยอมได้ 1 บรรทัดตาม
             # ทริกเกอร์แคบเดิม) เก็บไว้หาชื่อเจ้าของแผนทั้งชุดข้างล่าง
             header_lines.append(ln)
+    # รอบ 48: เคสจริงเย็น 26 ธ.ค. 2569 อาหนุ่ยประกาศนัดเดี่ยวในกลุ่ม
+    # "29 ธ.ค. 69 / กินข้าวซอยบ้านม้ง ดอยปุย / แท็กอากง อานุก อาหนุ่ย /
+    # ล้อหมุน 10 โมงเช้า" บอทเงียบเพราะประกาศตารางเดิมบังคับรายการมีเวลา
+    # อย่างน้อย 3 รายการ นัดออกบ้านเดี่ยวจึงไม่เข้าทริกเกอร์ รับเฉพาะรูปแคบ
+    # ที่มีวันชัด + คำว่าล้อหมุน + เวลา + กิจกรรม แล้วทวนร่างให้เจ้าของโพสต์
+    # ยืนยันก่อนลงปฏิทินเหมือนประกาศตาราง ไม่ลงเองเงียบ ๆ
+    today0 = (now or datetime.now(pytz.timezone('Asia/Bangkok'))).date()
+    target0, explicit0 = detect_announce_target_date(lines, today0)
+    depart_line = next((ln for ln in lines if 'ล้อหมุน' in _squeeze_for_match(ln) or 'ล้อหมุน' in ln), None)
+    if explicit0 and depart_line:
+        m = re.search(r'ล้อหมุน\s*(\d{1,2})(?:[:.](\d{2}))?\s*(โมงเช้า|โมงเย็น|โมง|น\.?)?', depart_line)
+        activity = next((ln for ln in lines if ln != depart_line and not ln.startswith('@')
+                         and not re.match(r'^\d{1,2}\s*(?:ธ\.ค\.|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.)', ln)
+                         and any(k in ln for k in ('กิน', 'ทาน', 'ไป', 'เที่ยว'))), None)
+        if m and activity:
+            hh = int(m.group(1)); mm = int(m.group(2) or 0)
+            if m.group(3) == 'โมงเย็น' and hh <= 6:
+                hh += 12
+            if hh <= 23 and mm <= 59:
+                people = detect_announce_header_people(lines)
+                return [{'hh': hh, 'mm': mm, 'summary': f'ล้อหมุนไป{activity}',
+                         'assignee': None, 'header_assignees': people,
+                         'target_date': target0.isoformat(), 'date_explicit': True}]
     # ทริกเกอร์แคบ: อย่างน้อย 3 รายการ และบรรทัดที่ไม่ใช่รายการมีได้ไม่เกิน 1
     # (หัวข้ออย่าง "แผนวันนี้") — ข้อความคุยหลายบรรทัดทั่วไปจะไม่โดนจับ
     if len(items) < 3 or len(lines) - len(items) > 1:
