@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-16-r46'
+BOT_VERSION = '2026-12-26-r47'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -6349,17 +6349,39 @@ def split_bot_mention(event, text):
     # (format characters) ทุกตัวตาม Unicode category แทน
     t = ''.join(c for c in t if unicodedata.category(c) != 'Cf')
     addressed = False
+    # รอบ 47: เคสจริงเย็น 26 ธ.ค. 2569 อาหนุ่ยแท็กบอทแล้วพิมพ์ "เงียบจัง"
+    # log เหลือข้อความหลังตัดชื่อบอทเป็น "เงียบจัง" แต่ addressed=False บอทจึงเงียบ
+    # สัญญาณ mention จาก LINE/SDK มาได้หลายรูป (object, dict, is_self, isSelf)
+    # ต้องอ่านทุกแบบ ไม่ผูกกับชื่อฟิลด์เดียว และ log เฉพาะรูปข้อมูลที่ไม่ใช่รหัสผู้ใช้
     try:
         mention = getattr(event.message, 'mention', None)
-        for m in (getattr(mention, 'mentionees', None) or []):
-            if getattr(m, 'is_self', False) or getattr(m, 'isSelf', False):
+        mentionees = mention.get('mentionees') if isinstance(mention, dict) else getattr(mention, 'mentionees', None)
+        seen = []
+        for m in (mentionees or []):
+            if isinstance(m, dict):
+                is_self = m.get('isSelf', m.get('is_self', False))
+                seen.append((m.get('index'), m.get('length'), bool(is_self)))
+            else:
+                is_self = getattr(m, 'isSelf', getattr(m, 'is_self', False))
+                seen.append((getattr(m, 'index', None), getattr(m, 'length', None), bool(is_self)))
+            if is_self:
                 addressed = True
-    except Exception:
-        pass
+        if seen:
+            print(f"[mention-route] mentionees={seen} addressed={addressed}")
+    except Exception as e:
+        print(f"[mention-route] parse error: {type(e).__name__}")
     for marker in BOT_MENTION_MARKERS:
         if marker in t:
             addressed = True
             t = t.replace(marker, ' ')
+    # สำรองชั้นบีบอักขระ: mention อาจมีอักขระประกอบ/ช่องว่างแทรกจน marker ตรงตัวไม่ชน
+    # บีบ Cf/Mn/Me และช่องว่างออกจากทั้งข้อความและ marker ก่อนเทียบเฉพาะชื่อบอท
+    squeezed = ''.join(c for c in t if unicodedata.category(c) not in ('Cf', 'Mn', 'Me') and not c.isspace())
+    for marker in BOT_MENTION_MARKERS:
+        squeezed_marker = ''.join(c for c in marker if unicodedata.category(c) not in ('Cf', 'Mn', 'Me') and not c.isspace())
+        if squeezed_marker and squeezed_marker in squeezed:
+            addressed = True
+            break
     return addressed, ' '.join(t.split())
 
 @handler.add(MessageEvent, message=TextMessage)
@@ -6474,9 +6496,15 @@ def handle_text_message(event):
                 qa_answer = answer_medical_summary(include_personal=_inc_personal)
             except Exception as e:
                 print(f"Medical summary error: {e}")
-        elif addressed_to_bot and not msg_text:
-            # tag บอทมาเปล่า ๆ ไม่มีข้อความตามหลัง — ตอบเมนูสั้น ๆ ว่าถามอะไรได้บ้าง แทนที่จะเงียบใส่
-            qa_answer = "ครับ เรียกบอทได้เลยครับ 🙏 ถามสั้น ๆ ได้เลย เช่น 'วันพระเดือนนี้' 'ตารางวันนี้' 'อากาศวันนี้' หรือพิมพ์ 'ฟุตบอล' เพื่อดูโปรแกรมบอลครับ"
+        elif addressed_to_bot and (not msg_text or any(k in msg_text for k in ('เงียบจัง', 'อยู่ไหม', 'ตื่นยัง', 'ทักหน่อย'))):
+            # รอบ 47: เคสอาหนุ่ยแท็กบอทว่า "เงียบจัง" เย็น 26 ธ.ค. 2569 คนเรียกแบบนี้
+            # ต้องการรู้ว่าบอทยังอยู่และวันนี้มีนัดอะไร ไม่ใช่เมนูสอนใช้อย่างเดียว
+            try:
+                _today = answer_schedule_question('วันนี้มีนัดอะไรบ้าง', include_personal=_inc_personal)
+            except Exception as e:
+                print(f"Schedule Q&A (ping) error: {e}")
+                _today = None
+            qa_answer = "อยู่ครับ ไม่ได้หลับ 😄\n" + (_today or "ถามสั้น ๆ ได้เลย เช่น 'ตารางวันนี้' 'วันพระเดือนนี้' 'อากาศวันนี้' หรือพิมพ์ 'ฟุตบอล' ครับ")
         elif addressed_to_bot and 'รูป' not in msg_text and not any(v in msg_text for v in QA_CREATE_VERBS + ['ฝากนัด', 'ลงนัด', 'สร้างนัด', 'ทำนัด']) and ('วันพระ' in msg_text or 'ลอยกระทง' in msg_text or match_holiday_keyword(msg_text) or any(k in msg_text for k in ('ตาราง', 'กำหนดการ', 'แผน', 'นัด'))):
             # รอบ 17: ถูก tag = คุยกับบอทตรง ๆ ไม่ต้องรอคำใบ้คำถาม (เคสอาหนุ่ย 2 พ.ย. 2569 ข้างบน)
             # กันไว้ 2 ชั้น: ข้อความขอสรุป "รูป" มีโฟลว์เฉพาะของมัน (บทเรียน 23 ต.ค.) และคำสั่งสร้างนัด
