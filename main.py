@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-26-r48'
+BOT_VERSION = '2026-12-26-r49'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -5122,6 +5122,49 @@ def _confirm_overnight_trip(event, pend, user_id):
 
 
 
+def parse_single_outing_without_time(text, now=None):
+    # รอบ 49: เคสจริงเย็น 26 ธ.ค. 2569 นายทวนประโยคอาหนุ่ยในกลุ่มว่า
+    # "@เชฟเทียน @Snukie วันอังคาร 29 ธันวา ไปกินข้าวซอยบ้านม้งดอยปุยกันครับ"
+    # แต่เวลาล้อหมุน 10.00 อยู่ข้อความก่อนหน้าของอากง ไม่ได้อยู่ในข้อความเดียวกัน
+    # r48 จึงยังเงียบ รูปแคบนี้มีวันชัด + กิจกรรมออกบ้าน แต่ไม่มีเวลา ให้บอท
+    # ถามเวลาล้อหมุนกลับแทนการเดาเวลาเอง
+    lines = [ln.strip() for ln in clean_line_text_preserve_lines(text).splitlines() if ln.strip()]
+    if not lines or 'ล้อหมุน' in text:
+        return None
+    today = (now or datetime.now(pytz.timezone('Asia/Bangkok'))).date()
+    target, explicit = detect_announce_target_date(lines, today)
+    if not explicit:
+        return None
+    activity = next((ln for ln in lines if any(k in ln for k in ('ไปกิน', 'กินข้าว', 'ไปเที่ยว', 'ไปทาน'))), None)
+    if not activity:
+        return None
+    # ตัดแท็กชื่อคนและส่วนวันที่ออกจากชื่อกิจกรรมให้ร่างอ่านง่าย
+    summary = re.sub(r'@\S+(?:\s+\*_\*)?', ' ', activity)
+    summary = re.sub(r'วัน(?:จันทร์|อังคาร|พุธ|พฤหัสบดี|พฤหัส|ศุกร์|เสาร์|อาทิตย์)?\s*\d{1,2}\s*(?:ธันวา(?:คม)?|ธ\.ค\.)', ' ', summary)
+    summary = ' '.join(summary.split()).strip(' -')
+    if not summary:
+        return None
+    return {'target_date': target.isoformat(), 'summary': summary,
+            'header_assignees': detect_announce_header_people(lines)}
+
+
+def parse_departure_time_reply(text):
+    # คำตอบเวลาล้อหมุนสั้น ๆ จากเจ้าของประกาศ เช่น 10 โมงเช้า / 10.00 / สิบโมงเช้า
+    s = (text or '').strip()
+    m = re.search(r'(\d{1,2})[:.](\d{2})', s)
+    if m:
+        hh, mm = int(m.group(1)), int(m.group(2))
+        return (hh, mm) if hh <= 23 and mm <= 59 else None
+    m = re.search(_NUM + r'\s*โมง(เช้า|เย็น)?(ครึ่ง)?', s)
+    if m:
+        n = _num_value(m.group(1))
+        if not n or n > 12:
+            return None
+        hh = n + 12 if m.group(2) == 'เย็น' and n <= 6 else n
+        return hh, 30 if m.group(3) else 0
+    return None
+
+
 def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
     # คืน True = ข้อความนี้เป็นของโฟลว์ประกาศตาราง (จบที่นี่) / False = ไหลต่อปกติ
     source = event.source
@@ -5136,7 +5179,7 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
 
     with ANNOUNCE_LOCK:
         pend = PENDING_ANNOUNCE.get(group_id)
-        if pend and pend.get('stage') == 'confirm' and pend.get('expires') and now > pend['expires']:
+        if pend and pend.get('expires') and now > pend['expires']:
             PENDING_ANNOUNCE.pop(group_id, None)  # ไม่ยืนยัน = ทิ้งเงียบ
             pend = None
 
@@ -5212,6 +5255,48 @@ def handle_announcement_flow(event, raw_text, now=None, merge_seconds=None):
         print(f"[r43-announce] confirmed mode={mode} created={len(created)} skipped={len(skipped)}")
         line_bot_api.reply_message(event.reply_token, TextSendMessage(text="\n".join(lines)))
         return True
+
+    # รอบ 49: รอเจ้าของประกาศตอบเวลาล้อหมุนของนัดออกบ้านเดี่ยว
+    if pend and pend.get('kind') == 'outing_time' and pend.get('owner') == user_id:
+        if is_reject_word(raw_text):
+            with ANNOUNCE_LOCK:
+                PENDING_ANNOUNCE.pop(group_id, None)
+            line_bot_api.reply_message(event.reply_token, TextSendMessage(text="รับทราบครับ ไม่ลงนัดนี้ลงปฏิทิน"))
+            return True
+        got = parse_departure_time_reply(raw_text)
+        if not got:
+            return False
+        hh, mm = got
+        item = {'hh': hh, 'mm': mm, 'summary': f"ล้อหมุนไป{pend['outing']['summary']}",
+                'assignee': None, 'header_assignees': pend['outing'].get('header_assignees') or [],
+                'target_date': pend['outing']['target_date'], 'date_explicit': True}
+        sender_name = pend.get('sender_name') or 'ผู้ประกาศ'
+        with ANNOUNCE_LOCK:
+            PENDING_ANNOUNCE[group_id] = {
+                'stage': 'confirm', 'owner': user_id, 'items': [item],
+                'sender_name': sender_name,
+                'expires': now + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES),
+            }
+        line_bot_api.reply_message(
+            event.reply_token,
+            TextSendMessage(text=format_announcement_draft([item], [], [], sender_name)))
+        return True
+
+    if not pend:
+        outing = parse_single_outing_without_time(raw_text, now=now)
+        if outing:
+            sender_name = get_user_display_name(user_id, group_id)
+            with ANNOUNCE_LOCK:
+                PENDING_ANNOUNCE[group_id] = {
+                    'stage': 'outing_time', 'kind': 'outing_time', 'owner': user_id,
+                    'outing': outing, 'sender_name': sender_name,
+                    'expires': now + timedelta(minutes=ANNOUNCE_CONFIRM_MINUTES),
+                }
+            day = _announce_item_date(outing)
+            line_bot_api.reply_message(
+                event.reply_token,
+                TextSendMessage(text=f"เห็นนัด{_announce_date_label(day)} {outing['summary']}ครับ ล้อหมุนกี่โมงครับ? ตอบสั้น ๆ เช่น 10 โมงเช้า ได้เลยครับ"))
+            return True
 
     # รอบ 45: ประกาศนอนค้างเป็นข้อความเดี่ยวจบในตัว ไม่ต้องรอรวมหลายข้อความ
     # แบบประกาศตาราง จึงทวนร่างทันทีด้วย reply token ของข้อความนั้นเลย
