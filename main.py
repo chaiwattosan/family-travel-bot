@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-26-r50'
+BOT_VERSION = '2026-12-27-r51'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -3039,8 +3039,16 @@ def compose_greeting_lines(now):
         lines.append("🧺 พรุ่งนี้ต้องเตรียมครับ")
         lines.extend(prep)
         listed_ids = listed_ids + [i for i in prep_ids if i not in listed_ids]
-    for name, lat, lon in WEATHER_CITIES:
-        w = fetch_city_weather(name, lat, lon)
+    # รอบ 51: เคสจริงเช้า 27 ธ.ค. 2569 ทักเช้าใช้เวลา 27 วินาทีหลังข้อความแรก
+    # อากาศสองเมืองเดิมดึงต่อกันทีละเมือง เปลี่ยนเป็นดึงพร้อมกันเพื่อคืนเวลาให้
+    # reply token โดยคงลำดับเมืองเดิมในข้อความ
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=max(1, len(WEATHER_CITIES))) as _ex:
+            _weather = list(_ex.map(lambda c: fetch_city_weather(c[0], c[1], c[2]), WEATHER_CITIES))
+    except Exception:
+        _weather = [fetch_city_weather(name, lat, lon) for name, lat, lon in WEATHER_CITIES]
+    for w in _weather:
         if w:
             lines.append(w)
     return lines, listed_ids
@@ -3176,6 +3184,32 @@ def _is_invalid_reply_token_error(e):
     # เคสเครื่อง Render ตื่นช้าเช้า 16 ธ.ค. 2569 LINE ตอบ 400 Invalid reply token
     return 'invalid reply token' in str(e).lower()
 
+
+def early_morning_greeting(event, text=None):
+    # รอบ 51: เคสจริง 25 และ 27 ธ.ค. 2569 ข้อความแรกของเช้าต้องผ่าน QA/
+    # วิเคราะห์/บันทึกก่อนถึงตัวทักเช้าที่อยู่ท้ายโฟลว์ ประกอบเครื่อง Render
+    # ตื่นช้า ทักเช้าจึงช้า 27 วินาทีหรือ reply token หมดอายุ ข้อความคุยทั่วไป
+    # และสติกเกอร์ให้ทักก่อนงานอื่น ส่วนคำถาม/คำสั่ง/ประกาศนัดยังใช้โฟลว์เดิม
+    # เพราะต้องใช้ reply token ตอบเรื่องนั้นก่อน
+    try:
+        group_id = getattr(event.source, 'group_id', None)
+        if not group_id or (FAMILY_GROUP_ID and group_id != FAMILY_GROUP_ID):
+            return False
+        now = datetime.now(pytz.timezone('Asia/Bangkok'))
+        if not (5 <= now.hour < 11):
+            return False
+        if text:
+            t = text.strip()
+            blockers = ('?', 'ไหม', 'นัด', 'ตาราง', 'พรุ่งนี้', 'มะรืน', 'วันที่', 'ล้อหมุน',
+                        'ยกเลิก', 'ตกลง', 'ส่วนตัว', 'กลุ่ม', 'ไม่เอา', 'ฟุตบอล', 'บอล',
+                        'ผลบอล', 'โปรแกรมบอล', 'อันดับตาราง', 'ตารางคะแนน')
+            if any(b in t for b in blockers):
+                return False
+        maybe_morning_greeting(event)
+        return True
+    except Exception as e:
+        print(f"Early morning greeting error: {e}")
+        return False
 
 def maybe_morning_greeting(event):
     # เรียกจากจุดที่แน่ใจว่าบอทยังไม่ได้ใช้ reply token ของข้อความนั้นเท่านั้น (ทุกโฟลว์ที่ตอบแล้วจะ return/ข้ามไปก่อน)
@@ -6506,6 +6540,8 @@ def handle_text_message(event):
         user_id = event.source.user_id
         # รอบ 17: ตัดชื่อบอทออกจากข้อความที่ถูก tag มาตั้งแต่ต้นทาง และจำไว้ว่าข้อความนี้จ่าหน้าถึงบอท
         addressed_to_bot, msg_text = split_bot_mention(event, event.message.text)
+        if not addressed_to_bot:
+            early_morning_greeting(event, msg_text)
 
         # 0. คำสั่งเปิดแอปครัว: พิมพ์คีย์เวิร์ดสั้น ๆ บอทตอบลิงก์เว็บแอปทันที (ไม่ผ่าน AI ไม่ลง log ไม่ต้องดึงโปรไฟล์)
         if msg_text.strip().lower() in KITCHEN_KEYWORDS:
@@ -7060,6 +7096,7 @@ def handle_image_message(event):
 @handler.add(MessageEvent, message=StickerMessage)
 def handle_sticker_message(event):
     try:
+        early_morning_greeting(event)
         user_id = event.source.user_id
         sender_name = get_user_display_name(user_id, getattr(event.source, 'group_id', None))
         thai_time = get_thai_time(event.timestamp)
