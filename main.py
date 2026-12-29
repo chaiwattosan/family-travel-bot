@@ -91,7 +91,7 @@ GEMINI_MODEL = 'gemini-3.5-flash-lite'
 # พฤติกรรมของ build เก่า โดยไม่มีหลักฐานอะไรใน log ให้แยกได้ว่า "โค้ดที่รันอยู่"
 # คือไฟล์ไหน รอบนี้จึงให้บอทประกาศเวอร์ชันตัวเองทุกครั้งที่สตาร์ต ใครเปิด log
 # จะเห็นทันทีว่าตัวที่รับงานอยู่เป็น build ไหน ไม่ต้องเดาจากเวลา deploy อีก
-BOT_VERSION = '2026-12-27-r51'
+BOT_VERSION = '2026-12-29-r52'
 print(f"[boot] family-line-bot version={BOT_VERSION}")
 
 # ===== รอบ 34: บันทึกประเทศของ IP ขาออกตอนสตาร์ต — ถาม 3 แหล่ง (diagnostic อย่างเดียว) =====
@@ -842,6 +842,17 @@ def handle_followup_report(event, msg_text, now=None):
         except Exception:
             expires = None
         if expires and now <= expires:
+            if draft.get('choices'):
+                if is_reject_word(msg_text):
+                    write_state_value(key, '')
+                    return "รับทราบครับ ไม่ยกเลิกนัดใด ๆ นะครับ นัดยังอยู่ตามเดิมครับ"
+                choice = normalize_short(msg_text)
+                if choice.isdigit() and 1 <= int(choice) <= len(draft['choices']):
+                    picked = draft['choices'][int(choice) - 1]
+                    match = {'id': picked['id'], 'summary': picked['summary'],
+                             'start_dt': datetime.fromisoformat(picked['start']).astimezone(tz)}
+                    return _save_cancel_draft(key, match, now, draft.get('from_text', ''))
+                return None
             if is_reject_word(msg_text):
                 write_state_value(key, '')
                 return "รับทราบครับ ไม่ลงนัดรอบถัดไปให้นะครับ"
@@ -1063,6 +1074,17 @@ def handle_reschedule_flow(event, msg_text, addressed_to_bot, now=None):
         except Exception:
             expires = None
         if expires and now <= expires:
+            if draft.get('choices'):
+                if is_reject_word(msg_text):
+                    write_state_value(key, '')
+                    return "รับทราบครับ ไม่ยกเลิกนัดใด ๆ นะครับ นัดยังอยู่ตามเดิมครับ"
+                choice = normalize_short(msg_text)
+                if choice.isdigit() and 1 <= int(choice) <= len(draft['choices']):
+                    picked = draft['choices'][int(choice) - 1]
+                    match = {'id': picked['id'], 'summary': picked['summary'],
+                             'start_dt': datetime.fromisoformat(picked['start']).astimezone(tz)}
+                    return _save_cancel_draft(key, match, now, draft.get('from_text', ''))
+                return None
             if is_reject_word(msg_text):
                 write_state_value(key, '')
                 return f"รับทราบครับ ไม่เลื่อน \"{draft['summary']}\" นะครับ ร่างนี้ทิ้งให้แล้วครับ"
@@ -1140,7 +1162,63 @@ def handle_reschedule_flow(event, msg_text, addressed_to_bot, now=None):
 #     โฟลว์เลื่อนนัดถอยให้ร่างรอบถัดไปในโค้ดของมันเอง) กันลบผิดนัดเพราะคำยืนยันคำเดียว
 
 CANCEL_DRAFT_KEY_PREFIX = "cancel_draft:"
-CANCEL_TRIGGER_WORDS = ['ไม่ไป', 'ไม่ได้ไป', 'ยกเลิกนัด']
+CANCEL_TRIGGER_WORDS = ['ไม่ไป', 'ไม่ได้ไป', 'ยกเลิกนัด', 'เลิกนัด', 'ขอยกเลิก']
+
+def _cancel_target_date(text, now):
+    # เคสจริง 28 ธ.ค. 2026: อาหนุ่ย quote ข้อความบอทแล้วพิมพ์ "ยกเลิกนัดพรุ่งนี้"
+    # แต่ชื่อนัดจริงคือข้าวซอยบ้านม้งดอยปุย ไม่มีสตริงร่วมกับข้อความเลย ตัวจับคู่เดิมจึงเงียบ
+    # และเช้าวันถัดมาบอทยังเตือนนัดที่บ้านยกเลิกกันแล้ว รอบนี้จึงให้วันเป็นตัวชี้เป้าได้
+    t = text or ''
+    if 'มะรืน' in t:
+        return (now + timedelta(days=2)).date()
+    if 'พรุ่งนี้' in t:
+        return (now + timedelta(days=1)).date()
+    if 'วันนี้' in t:
+        return now.date()
+    return parse_reschedule_target_date(t, now)
+
+def _cancel_events_on_date(target_date, now):
+    try:
+        service = get_calendar_service()
+        day_start = datetime(target_date.year, target_date.month, target_date.day, tzinfo=now.tzinfo)
+        res = service.events().list(
+            calendarId=FAMILY_CALENDAR_ID,
+            timeMin=day_start.isoformat(),
+            timeMax=(day_start + timedelta(days=1)).isoformat(),
+            singleEvents=True,
+            orderBy='startTime'
+        ).execute()
+        hits = []
+        for e in res.get('items', []):
+            summary = (e.get('summary') or '').strip()
+            st = (e.get('start') or {}).get('dateTime')
+            en = (e.get('end') or {}).get('dateTime')
+            if not summary or not st or not en:
+                continue
+            if any(x in summary for x in RESCHEDULE_EXCLUDE_SUMMARY):
+                continue
+            hits.append({'id': e.get('id'), 'summary': summary,
+                         'start_dt': datetime.fromisoformat(st).astimezone(now.tzinfo),
+                         'end_dt': datetime.fromisoformat(en).astimezone(now.tzinfo)})
+        return hits
+    except Exception as e:
+        print(f"Cancel date match failed: {e}")
+        return []
+
+def _save_cancel_draft(key, match, now, from_text):
+    draft = {
+        'event_id': match['id'],
+        'summary': match['summary'],
+        'start': match['start_dt'].isoformat(),
+        'expires': (now + timedelta(hours=24)).isoformat(),
+        'from_text': (from_text or '')[:80],
+    }
+    if not write_state_value(key, json.dumps(draft, ensure_ascii=False)):
+        return None
+    return (f"รับทราบครับ เจอนัด \"{match['summary']}\" — {fmt_thai_datetime(match['start_dt'])}\n"
+            f"ยืนยันยกเลิกนัดนี้ไหมครับ พิมพ์ \"ตกลง\" บอทจะลบออกจากปฏิทินครอบครัวให้เลย "
+            f"ถ้าไม่ใช่ พิมพ์ \"ไม่เอา\" นะครับ (ร่างนี้หมดอายุใน 24 ชม.)")
+
 
 def execute_cancel_draft(key, draft):
     # ลงมือลบจริง: delete อีเวนต์ออกจากปฏิทินครอบครัว — จุดเดียวในไฟล์นี้ที่ลบอีเวนต์
@@ -1184,6 +1262,17 @@ def handle_cancel_flow(event, msg_text, addressed_to_bot, now=None):
         except Exception:
             expires = None
         if expires and now <= expires:
+            if draft.get('choices'):
+                if is_reject_word(msg_text):
+                    write_state_value(key, '')
+                    return "รับทราบครับ ไม่ยกเลิกนัดใด ๆ นะครับ นัดยังอยู่ตามเดิมครับ"
+                choice = normalize_short(msg_text)
+                if choice.isdigit() and 1 <= int(choice) <= len(draft['choices']):
+                    picked = draft['choices'][int(choice) - 1]
+                    match = {'id': picked['id'], 'summary': picked['summary'],
+                             'start_dt': datetime.fromisoformat(picked['start']).astimezone(tz)}
+                    return _save_cancel_draft(key, match, now, draft.get('from_text', ''))
+                return None
             if is_reject_word(msg_text):
                 write_state_value(key, '')
                 return f"รับทราบครับ ไม่ยกเลิก \"{draft['summary']}\" นะครับ นัดยังอยู่ตามเดิมครับ"
@@ -1199,30 +1288,37 @@ def handle_cancel_flow(event, msg_text, addressed_to_bot, now=None):
                 return execute_cancel_draft(key, draft)
             return None  # ข้อความอื่นระหว่างร่างรออยู่ — ไม่เสนอร่างซ้ำ ไม่แย่งบทสนทนา
         write_state_value(key, '')  # ร่างหมดอายุแล้ว — ล้างทิ้งก่อนพิจารณาข้อความนี้ต่อ
-    # (ข) เสนอร่างใหม่: เฉพาะข้อความที่ไม่ได้ @ บอท (หลักเดียวกับโฟลว์เลื่อนนัด —
-    # ข่าวยกเลิกในบ้านนี้เป็นการแจ้งคนในบ้าน ไม่ใช่คำสั่งถึงบอท)
-    if addressed_to_bot:
-        return None
+    # (ข) เสนอร่างใหม่: รอบ 52 รับทั้งข้อความแจ้งคนในบ้านและข้อความ @/quote บอท
+    # เพราะเคสจริงอาหนุ่ย quote ข้อความนัดของบอทแล้วพิมพ์ "ยกเลิกนัดพรุ่งนี้" ตรง ๆ
     t = msg_text or ''
     if not any(w in t for w in CANCEL_TRIGGER_WORDS):
         return None
     if any(q in t for q in ['ไหม', 'มั้ย', '?', 'เมื่อไหร่', 'หรือยัง']):
         return None  # ประโยคคำถาม/ชวนคุย ไม่ใช่การแจ้งยกเลิก — กันร่างผีกลางวงคุย
     match = match_reschedule_event(t, now)
-    if not match:
-        return None  # จับคู่ไม่ได้ตัวเดียวชัด ๆ = เงียบ (หลักเดียวกับโฟลว์เลื่อน)
-    draft = {
-        'event_id': match['id'],
-        'summary': match['summary'],
-        'start': match['start_dt'].isoformat(),
-        'expires': (now + timedelta(hours=24)).isoformat(),
-        'from_text': t[:80],
-    }
-    if not write_state_value(key, json.dumps(draft, ensure_ascii=False)):
-        return None  # จำร่างไม่ได้ = ไม่เสนอ (หลักเดียวกับร่างรอบ 21/23/25)
-    return (f"รับทราบครับ เจอนัด \"{match['summary']}\" — {fmt_thai_datetime(match['start_dt'])}\n"
-            f"ถ้าจะยกเลิกนัดนี้ พิมพ์ \"ตกลง\" ครับ บอทจะลบออกจากปฏิทินครอบครัวให้เลย "
-            f"ถ้าไม่ใช่ พิมพ์ \"ไม่เอา\" นะครับ (ร่างนี้หมดอายุใน 24 ชม.)")
+    if match:
+        return _save_cancel_draft(key, match, now, t)
+    target_date = _cancel_target_date(t, now)
+    if not target_date:
+        return None
+    hits = _cancel_events_on_date(target_date, now)
+    if len(hits) == 1:
+        return _save_cancel_draft(key, hits[0], now, t)
+    if len(hits) > 1:
+        draft = {
+            'choices': [{'id': h['id'], 'summary': h['summary'],
+                         'start': h['start_dt'].isoformat()} for h in hits],
+            'expires': (now + timedelta(hours=24)).isoformat(),
+            'from_text': t[:80],
+        }
+        if not write_state_value(key, json.dumps(draft, ensure_ascii=False)):
+            return None
+        lines = [f"วันนั้นมีหลายนัดครับ จะยกเลิกนัดไหน พิมพ์เลขได้เลย"]
+        for i, h in enumerate(hits, 1):
+            lines.append(f"{i}. {h['summary']} — {fmt_thai_datetime(h['start_dt'])}")
+        lines.append('เลือกเลขแล้วบอทจะถามยืนยันอีกครั้งก่อนลบครับ ถ้าไม่ยกเลิกพิมพ์ "ไม่เอา"')
+        return "\n".join(lines)
+    return None
 
 # ===== รอบ 25 ข้อ 2: ด่านกัน "นัดซ้ำ" ก่อนสร้างนัดจริง (ร่างยืนยัน "ใช่"/"แยก") =====
 # เคสจริงเช้า 11 พ.ย. 2569: บอทยิงเตือนล่วงหน้า 1 วันของนัดเดิม "พาอากงไปนัดหมายทางการแพทย์"
